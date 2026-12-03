@@ -6,6 +6,7 @@ import { stockAdjustAction, stockInAction, stockTransferAction } from "../action
 import { Card, Flash, PageHeader, str, type SP } from "@/components/ui";
 import { fmtDateTime } from "@/lib/time";
 import { getT } from "@/lib/i18n";
+import ImportForm from "./ImportForm";
 
 export default async function StokPage({ searchParams }: { searchParams: SP }) {
   const t = await getT();
@@ -26,7 +27,7 @@ export default async function StokPage({ searchParams }: { searchParams: SP }) {
   ]);
   const tabs: [string, string][] = [
     ["ringkas", "Stok per lokasi"],
-    ...(admin ? ([["masuk", "Barang masuk"]] as [string, string][]) : []),
+    ...(admin ? ([["masuk", "Barang masuk"], ["import", "Import Excel"]] as [string, string][]) : []),
     ["pindah", "Pindah lokasi"],
     ...(admin ? ([["opname", "Stock opname"]] as [string, string][]) : []),
     ["riwayat", "Riwayat"],
@@ -141,6 +142,24 @@ export default async function StokPage({ searchParams }: { searchParams: SP }) {
             <button className="btn">{t("Simpan barang masuk")}</button>
           </form>
         </Card>
+      )}
+
+      {tab === "import" && admin && (
+        <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
+          <Card title={t("1. Unduh template")}>
+            <p className="text-sm text-neutral-600">
+              {t("Template sudah berisi semua produk toko ini. Isi kolom Jumlah, tambahkan baris untuk produk baru, lalu simpan.")}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <a href="/stok/template" className="btn">{t("Unduh template Excel")}</a>
+              <a href="/stok/template?kosong=1" className="btn-secondary">{t("Template kosong")}</a>
+            </div>
+            <p className="mt-3 text-xs text-neutral-500">{t("Petunjuk lengkap ada di sheet Petunjuk di dalam file.")}</p>
+          </Card>
+          <Card title={t("2. Upload file")}>
+            <ImportForm locations={locations.map((l) => ({ id: l.id, name: l.name }))} />
+          </Card>
+        </div>
       )}
 
       {tab === "pindah" && (

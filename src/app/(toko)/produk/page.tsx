@@ -69,7 +69,10 @@ export default async function ProdukPage({ searchParams }: { searchParams: SP })
             <button className="btn w-full">{t("Tambah")}</button>
           </div>
         </form>
-        <p className="mt-2 text-xs text-neutral-500">{t("Satu varian dibuat untuk setiap kombinasi warna dan ukuran. Stok awal diisi lewat menu Stok → Barang masuk.")}</p>
+        <p className="mt-2 text-xs text-neutral-500">
+          {t("Satu varian dibuat untuk setiap kombinasi warna dan ukuran. Stok awal diisi lewat menu Stok → Barang masuk.")}{" "}
+          <Link href="/stok?tab=import" className="underline">{t("Banyak produk? Import sekaligus lewat Excel.")}</Link>
+        </p>
       </Card>
       <Card>
         <div className="overflow-x-auto">
