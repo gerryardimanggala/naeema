@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addMonths, extendUntil, isLocked, parseSubSettings, subscriptionState, trialUntil } from "../src/lib/subscription";
+import { DEFAULT_SUB, addMonths, extendUntil, isLocked, parseSubSettings, renewalPrice, subscriptionState, trialUntil, yearlySaving } from "../src/lib/subscription";
 import { jakartaDay } from "../src/lib/time";
 
 const now = new Date("2026-11-21T07:00:00Z"); // 21 Nov 14:00 WIB
@@ -37,7 +37,19 @@ test("status langganan: aktif, segera habis, tenggang, habis, gratis", () => {
 });
 
 test("pengaturan langganan: bawaan dan nilai tersimpan", () => {
-  assert.deepEqual(parseSubSettings(() => undefined), { priceMonthly: 0, trialDays: 14, graceDays: 3, payInfo: "" });
+  assert.deepEqual(parseSubSettings(() => undefined), { priceMonthly: 149000, priceYearly: 1500000, trialDays: 14, graceDays: 3, payInfo: "" });
   const v: Record<string, string> = { "sub.priceMonthly": "99000", "sub.trialDays": "7", "sub.graceDays": "0", "sub.payInfo": "BCA" };
-  assert.deepEqual(parseSubSettings((k) => v[k]), { priceMonthly: 99000, trialDays: 7, graceDays: 0, payInfo: "BCA" });
+  assert.deepEqual(parseSubSettings((k) => v[k]), { priceMonthly: 99000, priceYearly: 1500000, trialDays: 7, graceDays: 0, payInfo: "BCA" });
+});
+
+test("satu paket: 149 ribu per bulan, 1,5 juta per tahun", () => {
+  assert.equal(DEFAULT_SUB.priceMonthly, 149_000);
+  assert.equal(DEFAULT_SUB.priceYearly, 1_500_000);
+  assert.equal(renewalPrice(DEFAULT_SUB, 1), 149_000);
+  assert.equal(renewalPrice(DEFAULT_SUB, 3), 447_000);
+  assert.equal(renewalPrice(DEFAULT_SUB, 12), 1_500_000);
+  assert.equal(yearlySaving(DEFAULT_SUB), 288_000);
+  // Harga tahunan dikosongkan (0): 12 bulan = harga bulanan x 12.
+  assert.equal(renewalPrice({ priceMonthly: 149_000, priceYearly: 0 }, 12), 1_788_000);
+  assert.equal(parseSubSettings((k) => (k === "sub.priceYearly" ? "1200000" : undefined)).priceYearly, 1_200_000);
 });

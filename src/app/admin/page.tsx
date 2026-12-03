@@ -126,10 +126,14 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
         </Card>
 
         <Card title={t("Langganan")}>
-          <form action={saveSubscriptionSettings} className="grid gap-2 sm:grid-cols-3">
+          <form action={saveSubscriptionSettings} className="grid gap-2 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="priceMonthly">{t("Harga per bulan (Rp)")}</label>
               <input id="priceMonthly" name="priceMonthly" inputMode="numeric" defaultValue={sub.priceMonthly} className="input" required />
+            </div>
+            <div>
+              <label className="label" htmlFor="priceYearly">{t("Harga per tahun (Rp)")}</label>
+              <input id="priceYearly" name="priceYearly" inputMode="numeric" defaultValue={sub.priceYearly} className="input" required />
             </div>
             <div>
               <label className="label" htmlFor="trialDays">{t("Masa coba (hari)")}</label>
@@ -139,16 +143,16 @@ export default async function AdminPage({ searchParams }: { searchParams: SP }) 
               <label className="label" htmlFor="graceDays">{t("Masa tenggang (hari)")}</label>
               <input id="graceDays" name="graceDays" inputMode="numeric" defaultValue={sub.graceDays} className="input" required />
             </div>
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-2">
               <label className="label" htmlFor="payInfo">{t("Cara bayar (tampil ke toko)")}</label>
               <textarea id="payInfo" name="payInfo" defaultValue={sub.payInfo} rows={3} maxLength={500} className="input" placeholder={t("mis. Transfer ke BCA 123456 a.n. MG-POS, lalu kirim bukti ke WhatsApp 08xx")} />
             </div>
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-2">
               <button className="btn">{t("Simpan")}</button>
             </div>
           </form>
           <p className="mt-2 text-xs text-neutral-500">
-            {t("Toko baru gratis selama masa coba. Pengingat muncul 7 hari sebelum habis. Setelah habis ada masa tenggang, lalu toko terkunci sampai diperpanjang di halaman toko. Harga saat ini: {price}/bulan.", { price: formatMoney(sub.priceMonthly, "IDR") })}
+            {t("Toko baru gratis selama masa coba. Pengingat muncul 7 hari sebelum habis. Setelah habis ada masa tenggang, lalu toko terkunci sampai diperpanjang di halaman toko. Harga saat ini: {price}/bulan atau {yearly}/tahun. Harga ini juga tampil di halaman depan.", { price: formatMoney(sub.priceMonthly, "IDR"), yearly: formatMoney(sub.priceYearly, "IDR") })}
           </p>
         </Card>
 

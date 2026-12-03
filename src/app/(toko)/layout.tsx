@@ -74,7 +74,13 @@ export default async function TokoLayout({ children }: { children: React.ReactNo
       )}
       <main className="mx-auto max-w-6xl px-4 py-6 print:m-0 print:max-w-none print:p-0">{children}</main>
       <footer className="flex items-center justify-center gap-3 py-6 text-center text-xs text-neutral-400 print:hidden">
-        <MgPosLogo size={16} withName className="opacity-60" />
+        {user ? (
+          <MgPosLogo size={16} withName className="opacity-60" />
+        ) : (
+          <Link href="/" className="hover:opacity-100" title={t("Tentang MG-POS")}>
+            <MgPosLogo size={16} withName className="opacity-60" />
+          </Link>
+        )}
         {!user && <LangSwitch lang={lang} />}
       </footer>
     </>

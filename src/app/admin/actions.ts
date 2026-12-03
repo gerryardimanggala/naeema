@@ -11,7 +11,7 @@ import { readLogo } from "@/lib/logo";
 import { BusinessError } from "@/lib/services";
 import { normalizeSlug, slugProblem } from "@/lib/business";
 import { SIGNUP_MODES, createBusinessWithOwner, getSubSettings, setPlatformSetting } from "@/lib/platform";
-import { MONTH_CHOICES, SUB_KEYS, extendUntil, trialUntil } from "@/lib/subscription";
+import { MONTH_CHOICES, SUB_KEYS, extendUntil, renewalPrice, trialUntil } from "@/lib/subscription";
 import { endOfDay } from "@/lib/time";
 import { toMinor } from "@/lib/money";
 import { getT } from "@/lib/i18n";
@@ -330,6 +330,7 @@ export async function saveSubscriptionSettings(fd: FormData) {
       return String(v);
     };
     await setPlatformSetting(SUB_KEYS.priceMonthly, n("priceMonthly", 1e9));
+    await setPlatformSetting(SUB_KEYS.priceYearly, n("priceYearly", 1e10));
     await setPlatformSetting(SUB_KEYS.trialDays, n("trialDays", 365));
     await setPlatformSetting(SUB_KEYS.graceDays, n("graceDays", 60));
     await setPlatformSetting(SUB_KEYS.payInfo, text(fd, "payInfo").slice(0, 500));
@@ -345,8 +346,8 @@ export async function extendSubscription(fd: FormData) {
     const months = int(fd, "months");
     if (!MONTH_CHOICES.includes(months)) throw new BusinessError("Pilih lama perpanjangan.");
     const raw = text(fd, "amount").replace(/\./g, "");
-    // Kosong = harga per bulan dikali lama perpanjangan.
-    const amount = raw ? toMinor(raw, "IDR") : (await getSubSettings()).priceMonthly * months;
+    // Kosong = sesuai harga (12 bulan = harga tahunan, selain itu harga bulanan dikali lama perpanjangan).
+    const amount = raw ? toMinor(raw, "IDR") : renewalPrice(await getSubSettings(), months);
     if (!Number.isFinite(amount) || amount < 0) throw new BusinessError("Jumlah bayar tidak valid.");
     const toDate = extendUntil(b.paidUntil, months);
     await db.$transaction([
