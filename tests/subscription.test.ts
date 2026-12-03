@@ -52,4 +52,6 @@ test("satu paket: 149 ribu per bulan, 1,5 juta per tahun", () => {
   // Harga tahunan dikosongkan (0): 12 bulan = harga bulanan x 12.
   assert.equal(renewalPrice({ priceMonthly: 149_000, priceYearly: 0 }, 12), 1_788_000);
   assert.equal(parseSubSettings((k) => (k === "sub.priceYearly" ? "1200000" : undefined)).priceYearly, 1_200_000);
+  // Harga 0 yang tersimpan dari versi lama = belum diatur.
+  assert.equal(parseSubSettings((k) => (k === "sub.priceMonthly" ? "0" : undefined)).priceMonthly, 149_000);
 });
