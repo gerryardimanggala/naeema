@@ -20,9 +20,11 @@ export function parseSubSettings(get: (key: string) => string | undefined): SubS
     const v = Number(get(k));
     return Number.isFinite(v) && v >= 0 && get(k) !== "" && get(k) != null ? Math.trunc(v) : d;
   };
+  // Harga 0 dianggap belum diatur (dulu bawaannya 0), jadi pakai harga paket bawaan.
+  const price = (k: string, d: number) => num(k, d) || d;
   return {
-    priceMonthly: num(SUB_KEYS.priceMonthly, DEFAULT_SUB.priceMonthly),
-    priceYearly: num(SUB_KEYS.priceYearly, DEFAULT_SUB.priceYearly),
+    priceMonthly: price(SUB_KEYS.priceMonthly, DEFAULT_SUB.priceMonthly),
+    priceYearly: price(SUB_KEYS.priceYearly, DEFAULT_SUB.priceYearly),
     trialDays: num(SUB_KEYS.trialDays, DEFAULT_SUB.trialDays),
     graceDays: num(SUB_KEYS.graceDays, DEFAULT_SUB.graceDays),
     payInfo: get(SUB_KEYS.payInfo) ?? "",
