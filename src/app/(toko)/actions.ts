@@ -19,6 +19,7 @@ import { businessBlockReason, createBusinessWithOwner, getPlatformSettings, getS
 import { trialUntil } from "@/lib/subscription";
 import { readLogo } from "@/lib/logo";
 import { getT } from "@/lib/i18n";
+import { variantSku } from "@/lib/sku";
 import { ImportError, importStock, parseStockFile, type ImportMessage } from "@/lib/stock-import";
 import type { Vars } from "@/lib/i18n-core";
 
@@ -278,12 +279,12 @@ export async function createProduct(fd: FormData) {
     const colors = text(fd, "colors").split(",").map((s) => s.trim()).filter(Boolean);
     const sizes = text(fd, "sizes").split(",").map((s) => s.trim()).filter(Boolean);
     const combos = (colors.length ? colors : [""]).flatMap((c) => (sizes.length ? sizes : [""]).map((s) => [c, s] as const));
+    // SKU yang sudah dipakai di toko ini, supaya SKU baru tidak bentrok (mis. "Soft Pink" dan "Soft Blue").
+    const used = new Set((await db.variant.findMany({ where: { businessId: bid }, select: { sku: true } })).map((v) => v.sku));
     await db.$transaction(async (tx) => {
       const p = await tx.product.create({ data: { businessId: bid, name, categoryId: category.id } });
       for (const [color, size] of combos) {
-        const sku = [base, color.toUpperCase().replace(/\s+/g, "").slice(0, 4), size.toUpperCase().replace(/\s+/g, "")].filter(Boolean).join("-");
-        if (await tx.variant.findUnique({ where: { businessId_sku: { businessId: bid, sku } } }))
-          throw new BusinessError("SKU {sku} sudah dipakai.", { sku });
+        const sku = variantSku(base, color, size, used);
         await tx.variant.create({
           data: {
             businessId: bid,

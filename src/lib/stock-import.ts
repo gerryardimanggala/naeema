@@ -4,6 +4,7 @@ import ExcelJS from "exceljs";
 import type { PrismaClient } from "@prisma/client";
 import type { T, Vars } from "./i18n-core";
 import { BusinessError, type Actor } from "./services";
+import { variantSku } from "./sku";
 
 type Db = PrismaClient;
 
@@ -190,20 +191,11 @@ function readRows(ws: ExcelJS.Worksheet, headerRow: number, cols: Partial<Record
 
 const lower = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 
-function skuPart(s: string, n?: number) {
-  const p = s.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return n ? p.slice(0, n) : p;
-}
-
-/** SKU otomatis: inisial nama produk + 4 huruf warna + ukuran, mis. "PC-HITA-M". */
+/** SKU otomatis: inisial nama produk + kode warna + ukuran, mis. "PC-HITA-M" atau "PC-SPIN-M". */
 function makeSku(name: string, color: string, size: string, used: Set<string>) {
-  const words = name.split(/\s+/).map((w) => skuPart(w)).filter(Boolean);
+  const words = name.split(/\s+/).map((w) => w.toUpperCase().replace(/[^A-Z0-9]/g, "")).filter(Boolean);
   const base = (words.length > 1 ? words.map((w) => w[0]).join("") : (words[0] ?? "P").slice(0, 4)).slice(0, 5);
-  const sku = [base, skuPart(color, 4), skuPart(size)].filter(Boolean).join("-");
-  let out = sku;
-  for (let i = 2; used.has(out); i++) out = `${sku}-${i}`;
-  used.add(out);
-  return out;
+  return variantSku(base, color, size, used);
 }
 
 type Plan =
