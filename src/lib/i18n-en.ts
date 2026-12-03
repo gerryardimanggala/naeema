@@ -751,6 +751,9 @@ export const EN: Record<string, string> = {
   "Kategori yang sudah ada:": "Existing categories:",
   "(belum ada; kategori baru dibuat otomatis)": "(none yet; new categories are created automatically)",
   // Halaman depan
+  "Buka panduan": "Open guide",
+  "Langkah demi langkah untuk pemilik, admin, dan staf: kasir, kas, stok, event, import Excel, sampai laporan.": "Step by step for owners, admins, and staff: checkout, cash, stock, events, Excel import, and reports.",
+  "Panduan penggunaan MG-POS (PDF)": "MG-POS user guide (PDF)",
   "Kontak": "Contact",
   "Ada pertanyaan atau mau dibantu daftar? Hubungi kami lewat WhatsApp.": "Questions, or need help signing up? Contact us on WhatsApp.",
   "a.n. {name}": "Contact: {name}",
