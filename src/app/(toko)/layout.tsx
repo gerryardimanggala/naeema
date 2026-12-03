@@ -10,6 +10,9 @@ import { businessSubscription } from "@/lib/platform";
 import { isLocked } from "@/lib/subscription";
 import { fmtDate } from "@/lib/time";
 
+/** Panduan penggunaan (PDF) di public/panduan. Dibuka di tab baru dari menu toko. */
+const GUIDE_URL = "/panduan/panduan-mg-pos.pdf";
+
 export default async function TokoLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
   const lang = await getLang();
@@ -35,6 +38,7 @@ export default async function TokoLayout({ children }: { children: React.ReactNo
               ...(sub?.kind === "free" ? [] : [["/langganan", "Langganan"]]),
             ]
           : []),
+        [GUIDE_URL, "Panduan"],
       ].map(([href, label]) => [href, t(label)])
     : [];
   return (

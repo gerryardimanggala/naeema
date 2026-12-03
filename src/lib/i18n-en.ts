@@ -844,4 +844,5 @@ export const EN: Record<string, string> = {
   "4. Untuk produk yang sudah ada, harga di file menggantikan harga di aplikasi kalau berbeda.": "4. For existing products, prices in the file replace the app prices if they differ.",
   "5. Simpan sebagai .xlsx, lalu upload di menu Produk → Import produk dari Excel. Stok tidak berubah; isi stok lewat menu Stok.": "5. Save as .xlsx, then upload it in Products → Import products from Excel. Stock does not change; add stock in the Stock menu.",
   "6. Kalau ada baris yang salah, tidak ada yang disimpan. Perbaiki baris yang disebut, lalu upload lagi.": "6. If any row is wrong, nothing is saved. Fix the rows listed, then upload again.",
+  "Panduan": "Guide",
 };
