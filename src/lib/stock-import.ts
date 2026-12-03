@@ -4,6 +4,7 @@ import ExcelJS from "exceljs";
 import type { PrismaClient } from "@prisma/client";
 import type { T, Vars } from "./i18n-core";
 import { BusinessError, type Actor } from "./services";
+import { variantSku } from "./sku";
 
 type Db = PrismaClient;
 
@@ -58,7 +59,8 @@ export class ImportError extends Error {
   }
 }
 
-export type ImportMode = "ADD" | "SET";
+/** ADD = barang masuk, SET = stock opname, PRODUCTS = hanya produk dan harga (stok tidak diubah). */
+export type ImportMode = "ADD" | "SET" | "PRODUCTS";
 
 export type ImportSummary = {
   newProducts: number;
@@ -119,7 +121,11 @@ export function parsePrice(raw: number | string | null, currency: string): numbe
 }
 
 /** Baca file .xlsx dan ambil baris-baris stok. Baris kosong dilewati. */
-export async function parseStockFile(data: ArrayBuffer | Buffer): Promise<{ rows: ImportRow[]; problems: ImportMessage[] }> {
+/** `products: true` untuk import produk: kolom Jumlah tidak wajib dan diabaikan. */
+export async function parseStockFile(
+  data: ArrayBuffer | Buffer,
+  opts: { products?: boolean } = {},
+): Promise<{ rows: ImportRow[]; problems: ImportMessage[] }> {
   const wb = new ExcelJS.Workbook();
   try {
     // exceljs menerima Buffer; tipe bawaannya belum cocok dengan Buffer Node terbaru.
@@ -140,10 +146,16 @@ export async function parseStockFile(data: ArrayBuffer | Buffer): Promise<{ rows
           }
         }
       });
-      if ((cols.sku != null || cols.name != null) && cols.qty != null) return readRows(ws, r, cols);
+      if (opts.products) {
+        if (cols.name != null && (cols.sku != null || cols.priceIdr != null)) return readRows(ws, r, { ...cols, qty: undefined });
+      } else if ((cols.sku != null || cols.name != null) && cols.qty != null) return readRows(ws, r, cols);
     }
   }
-  throw new ImportError([{ key: "Kolom SKU (atau Nama produk) dan Jumlah tidak ditemukan. Pakai template dari halaman ini." }]);
+  throw new ImportError([
+    opts.products
+      ? { key: "Kolom Nama produk dan Harga IDR tidak ditemukan. Pakai template dari halaman ini." }
+      : { key: "Kolom SKU (atau Nama produk) dan Jumlah tidak ditemukan. Pakai template dari halaman ini." },
+  ]);
 }
 
 function readRows(ws: ExcelJS.Worksheet, headerRow: number, cols: Partial<Record<ColKey, number>>) {
@@ -190,20 +202,11 @@ function readRows(ws: ExcelJS.Worksheet, headerRow: number, cols: Partial<Record
 
 const lower = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 
-function skuPart(s: string, n?: number) {
-  const p = s.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return n ? p.slice(0, n) : p;
-}
-
-/** SKU otomatis: inisial nama produk + 4 huruf warna + ukuran, mis. "PC-HITA-M". */
+/** SKU otomatis: inisial nama produk + kode warna + ukuran, mis. "PC-HITA-M" atau "PC-SPIN-M". */
 function makeSku(name: string, color: string, size: string, used: Set<string>) {
-  const words = name.split(/\s+/).map((w) => skuPart(w)).filter(Boolean);
+  const words = name.split(/\s+/).map((w) => w.toUpperCase().replace(/[^A-Z0-9]/g, "")).filter(Boolean);
   const base = (words.length > 1 ? words.map((w) => w[0]).join("") : (words[0] ?? "P").slice(0, 4)).slice(0, 5);
-  const sku = [base, skuPart(color, 4), skuPart(size)].filter(Boolean).join("-");
-  let out = sku;
-  for (let i = 2; used.has(out); i++) out = `${sku}-${i}`;
-  used.add(out);
-  return out;
+  return variantSku(base, color, size, used);
 }
 
 type Plan =
@@ -218,12 +221,12 @@ type Plan =
 export async function importStock(
   db: Db,
   user: Actor,
-  input: { locationId: number; mode: ImportMode; rows: ImportRow[]; note?: string; parseProblems?: ImportMessage[] },
+  input: { locationId?: number; mode: ImportMode; rows: ImportRow[]; note?: string; parseProblems?: ImportMessage[] },
 ): Promise<ImportSummary> {
   const bid = user.businessId;
-  if (input.mode !== "ADD" && input.mode !== "SET") throw new BusinessError("Pilih cara import.");
-  const loc = await db.location.findFirst({ where: { id: input.locationId, businessId: bid } });
-  if (!loc) throw new BusinessError("Lokasi tidak ditemukan.");
+  if (!["ADD", "SET", "PRODUCTS"].includes(input.mode)) throw new BusinessError("Pilih cara import.");
+  const loc = input.mode === "PRODUCTS" ? null : await db.location.findFirst({ where: { id: input.locationId ?? 0, businessId: bid } });
+  if (input.mode !== "PRODUCTS" && !loc) throw new BusinessError("Lokasi tidak ditemukan.");
   if (!input.rows.length) throw new ImportError([{ key: "Tidak ada baris produk di file ini." }]);
 
   const [variants, products, categories] = await Promise.all([
@@ -343,7 +346,7 @@ export async function importStock(
         }
 
         const qty = plan.row.qty;
-        if (qty == null) continue;
+        if (qty == null || !loc) continue;
         const key = { variantId_locationId: { variantId, locationId: loc.id } };
         let delta = qty;
         if (input.mode === "SET") delta = qty - ((await tx.stock.findUnique({ where: key }))?.qty ?? 0);
@@ -383,15 +386,25 @@ type TemplateVariant = {
 
 /** Template Excel siap pakai. Kalau toko sudah punya produk, semua varian aktif sudah terisi; tinggal isi Jumlah. */
 export async function buildStockTemplate(t: T, variants: TemplateVariant[], categories: string[]): Promise<Buffer> {
+  return buildTemplate(t, variants, categories, false);
+}
+
+/** Template import produk: kolom sama tanpa Jumlah. */
+export async function buildProductTemplate(t: T, variants: TemplateVariant[], categories: string[]): Promise<Buffer> {
+  return buildTemplate(t, variants, categories, true);
+}
+
+async function buildTemplate(t: T, variants: TemplateVariant[], categories: string[], products: boolean): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "MG-POS";
-  const ws = wb.addWorksheet(t("Stok"), { views: [{ state: "frozen", ySplit: 1 }] });
-  ws.columns = COLUMNS.map((c) => ({ header: t(c.label), key: c.key, width: c.width }));
+  const cols = products ? COLUMNS.filter((c) => c.key !== "qty") : COLUMNS;
+  const ws = wb.addWorksheet(products ? t("Produk|menu") : t("Stok"), { views: [{ state: "frozen", ySplit: 1 }] });
+  ws.columns = cols.map((c) => ({ header: t(c.label), key: c.key, width: c.width }));
   const head = ws.getRow(1);
   head.font = { bold: true, color: { argb: "FFFFFFFF" } };
   head.alignment = { vertical: "middle" };
   head.height = 20;
-  COLUMNS.forEach((c, i) => {
+  cols.forEach((c, i) => {
     head.getCell(i + 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: c.key === "qty" ? "FF15803D" : "FF404040" } };
   });
   for (const v of variants) {
@@ -401,7 +414,7 @@ export async function buildStockTemplate(t: T, variants: TemplateVariant[], cate
     };
     ws.addRow({
       sku: v.sku, name: v.product.name, category: v.product.category.name, color: v.color ?? "", size: v.size ?? "",
-      priceIdr: v.priceIdr, priceMyr: price("MYR"), priceSgd: price("SGD"), qty: null,
+      priceIdr: v.priceIdr, priceMyr: price("MYR"), priceSgd: price("SGD"), ...(products ? {} : { qty: null }),
     });
   }
   ws.getColumn("priceIdr").numFmt = "#,##0";
@@ -411,7 +424,7 @@ export async function buildStockTemplate(t: T, variants: TemplateVariant[], cate
   const last = Math.max(variants.length + 1, 500);
   const qtyCol = COLUMNS.findIndex((c) => c.key === "qty") + 1;
   const qtyLetter = String.fromCharCode(64 + qtyCol);
-  for (let r = 2; r <= last; r++) {
+  for (let r = 2; r <= last && !products; r++) {
     ws.getCell(`${qtyLetter}${r}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF0FDF4" } };
     ws.getCell(`${qtyLetter}${r}`).dataValidation = {
       type: "whole", operator: "greaterThanOrEqual", formulae: [0], allowBlank: true, showErrorMessage: true,
@@ -421,7 +434,23 @@ export async function buildStockTemplate(t: T, variants: TemplateVariant[], cate
 
   const help = wb.addWorksheet(t("Petunjuk"));
   help.getColumn(1).width = 110;
-  const lines: [string, boolean?][] = [
+  const productLines: [string, boolean?][] = [
+    [t("Cara mengisi template produk MG-POS"), true],
+    [""],
+    [t("1. Satu baris = satu varian (mis. Pashmina Ceruty warna Hitam). Isi Nama produk, Kategori, dan Harga IDR.")],
+    [t("2. Warna, Ukuran, Harga MYR, dan Harga SGD opsional. Kategori yang belum ada dibuat otomatis.")],
+    [t("3. SKU boleh dikosongkan, nanti dibuat otomatis. Produk yang sudah ada dikenali dari SKU; jangan ubah SKU produk lama.")],
+    [t("4. Untuk produk yang sudah ada, harga di file menggantikan harga di aplikasi kalau berbeda.")],
+    [t("5. Simpan sebagai .xlsx, lalu upload di menu Produk → Import produk dari Excel. Stok tidak berubah; isi stok lewat menu Stok.")],
+    [t("6. Kalau ada baris yang salah, tidak ada yang disimpan. Perbaiki baris yang disebut, lalu upload lagi.")],
+    [""],
+    [t("Contoh baris produk baru:"), true],
+    [`${t("Nama produk")}: Pashmina Ceruty · ${t("Kategori")}: Hijab · ${t("Warna")}: Soft Pink · ${t("Harga IDR")}: 89000 · ${t("Harga MYR")}: 35`],
+    [""],
+    [t("Kategori yang sudah ada:"), true],
+    [categories.length ? categories.join(", ") : t("(belum ada; kategori baru dibuat otomatis)")],
+  ];
+  const stockLines: [string, boolean?][] = [
     [t("Cara mengisi template stok MG-POS"), true],
     [""],
     [t("1. Isi kolom Jumlah untuk setiap barang. Baris dengan Jumlah kosong tidak mengubah stok.")],
@@ -440,7 +469,7 @@ export async function buildStockTemplate(t: T, variants: TemplateVariant[], cate
     [t("Kategori yang sudah ada:"), true],
     [categories.length ? categories.join(", ") : t("(belum ada; kategori baru dibuat otomatis)")],
   ];
-  for (const [text, bold] of lines) {
+  for (const [text, bold] of products ? productLines : stockLines) {
     const row = help.addRow([text]);
     if (bold) row.font = { bold: true };
   }

@@ -6,7 +6,7 @@ import { execSync } from "node:child_process";
 import ExcelJS from "exceljs";
 import { PrismaClient } from "@prisma/client";
 import { makeT } from "../src/lib/i18n-core";
-import { buildStockTemplate, importStock, parsePrice, parseStockFile, ImportError, type ImportRow } from "../src/lib/stock-import";
+import { buildProductTemplate, buildStockTemplate, importStock, parsePrice, parseStockFile, ImportError, type ImportRow } from "../src/lib/stock-import";
 import type { Actor } from "../src/lib/services";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -157,4 +157,35 @@ test("bisnis lain tidak bisa import ke lokasi atau SKU bisnis pertama", async ()
   await assert.rejects(importStock(db, other, { locationId: gudang, mode: "ADD", rows: [row({ sku: "PC-HTM", qty: 1 })] }), /Lokasi tidak ditemukan/);
   // SKU yang sama di bisnis lain dianggap SKU baru milik bisnis itu sendiri.
   await assert.rejects(importStock(db, other, { locationId: otherGudang, mode: "ADD", rows: [row({ sku: "PC-HTM", qty: 1 })] }), ImportError);
+});
+
+test("import produk: tanpa kolom Jumlah, produk dibuat dan harga diperbarui, stok tidak berubah", async () => {
+  const variants = await db.variant.findMany({
+    where: { businessId: owner.businessId }, include: { prices: true, product: { include: { category: true } } }, orderBy: { sku: "asc" },
+  });
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load((await buildProductTemplate(makeT("id"), variants, ["Hijab"])) as unknown as ExcelJS.Buffer);
+  const ws = wb.worksheets[0];
+  assert.equal(ws.getRow(1).cellCount, 8); // tanpa kolom Jumlah
+  const hitamRow = [...Array(ws.rowCount).keys()].map((i) => ws.getRow(i + 1)).find((r) => r.getCell(1).value === "PC-HTM")!;
+  hitamRow.getCell(6).value = 99000;
+  const n = ws.rowCount + 1;
+  ws.getRow(n).values = ["", "Pashmina Plisket", "Hijab", "Soft Pink", "", 79000];
+  ws.getRow(n + 1).values = ["", "Pashmina Plisket", "Hijab", "Soft Blue", "", 79000];
+  const before = await qty("PC-HTM");
+  const { rows, problems } = await parseStockFile(Buffer.from(await wb.xlsx.writeBuffer()), { products: true });
+  assert.deepEqual(problems, []);
+  const s = await importStock(db, owner, { mode: "PRODUCTS", rows });
+  assert.equal(s.newProducts, 1);
+  assert.equal(s.newVariants, 2);
+  assert.equal(s.updatedPrices, 1);
+  assert.equal(s.stockRows, 0);
+  assert.equal(await qty("PC-HTM"), before);
+  assert.equal((await db.variant.findUnique({ where: { id: hitam } }))!.priceIdr, 99000);
+  const skus = (await db.variant.findMany({ where: { product: { name: "Pashmina Plisket" } } })).map((v) => v.sku).sort();
+  assert.deepEqual(skus, ["PP-SBLU", "PP-SPIN"]);
+  // File stok (dengan Jumlah) ditolak kalau kolom wajib produk tidak ada.
+  const bad = new ExcelJS.Workbook();
+  bad.addWorksheet("X").addRow(["SKU", "Jumlah"]);
+  await assert.rejects(parseStockFile(Buffer.from(await bad.xlsx.writeBuffer()), { products: true }), ImportError);
 });

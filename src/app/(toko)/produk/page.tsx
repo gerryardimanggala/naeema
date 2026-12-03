@@ -5,6 +5,7 @@ import { formatMoney } from "@/lib/money";
 import { createProduct } from "../actions";
 import { Card, Flash, PageHeader, str, type SP } from "@/components/ui";
 import { getT } from "@/lib/i18n";
+import ProductImportForm from "./ProductImportForm";
 
 export default async function ProdukPage({ searchParams }: { searchParams: SP }) {
   const t = await getT();
@@ -69,10 +70,17 @@ export default async function ProdukPage({ searchParams }: { searchParams: SP })
             <button className="btn w-full">{t("Tambah")}</button>
           </div>
         </form>
-        <p className="mt-2 text-xs text-neutral-500">
-          {t("Satu varian dibuat untuk setiap kombinasi warna dan ukuran. Stok awal diisi lewat menu Stok → Barang masuk.")}{" "}
-          <Link href="/stok?tab=import" className="underline">{t("Banyak produk? Import sekaligus lewat Excel.")}</Link>
+        <p className="mt-2 text-xs text-neutral-500">{t("Satu varian dibuat untuk setiap kombinasi warna dan ukuran. Stok awal diisi lewat menu Stok → Barang masuk.")}</p>
+      </Card>
+      <Card title={t("Import produk dari Excel")} className="mb-4">
+        <p className="mb-3 text-sm text-neutral-600">
+          {t("Tambah atau perbarui banyak produk sekaligus. Unduh template, isi satu baris per varian (nama, kategori, warna, ukuran, harga), lalu upload. Stok tidak berubah.")}
         </p>
+        <div className="mb-3 flex flex-wrap gap-2">
+          <a href="/stok/template?jenis=produk&kosong=1" className="btn-secondary">{t("Unduh template kosong")}</a>
+          <a href="/stok/template?jenis=produk" className="btn-secondary">{t("Unduh template berisi produk sekarang")}</a>
+        </div>
+        <ProductImportForm />
       </Card>
       <Card>
         <div className="overflow-x-auto">
