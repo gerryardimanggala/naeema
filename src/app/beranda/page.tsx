@@ -19,6 +19,9 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/** Kontak MG-POS untuk calon pelanggan (WhatsApp). */
+const CONTACT = { name: "Mustika Tri Rahayu", phone: "+62 815-4681-2454", wa: "https://wa.me/6281546812454" };
+
 const FEATURES: { icon: string; title: string; text: string }[] = [
   { icon: "🧾", title: "Kasir cepat di HP atau tablet", text: "Cari produk, pilih varian, terima tunai, transfer, atau QR. Tidak perlu pasang aplikasi, cukup buka di browser." },
   { icon: "💱", title: "Multi mata uang", text: "Jualan dalam Rupiah, Ringgit Malaysia, atau Dolar Singapura. Kurs dikunci di setiap nota, laporan tetap disetarakan ke Rupiah." },
@@ -77,6 +80,7 @@ export default async function Beranda() {
             <a href="#fitur" className="hover:text-neutral-900">{t("Fitur")}</a>
             <a href="#harga" className="hover:text-neutral-900">{t("Harga|menu")}</a>
             <a href="#tanya" className="hover:text-neutral-900">{t("Tanya jawab")}</a>
+            <a href="#kontak" className="hover:text-neutral-900">{t("Kontak")}</a>
           </nav>
           <LangSwitch lang={lang} className="shrink-0" />
           {user ? (
@@ -207,7 +211,7 @@ export default async function Beranda() {
         </section>
 
         {/* Penutup */}
-        <section className="px-4 pb-20">
+        <section id="kontak" className="scroll-mt-16 px-4 pb-20">
           <div className="mx-auto max-w-6xl rounded-2xl bg-neutral-900 px-6 py-12 text-center text-white">
             <h2 className="text-3xl font-black tracking-tight">{t("Siap merapikan penjualan toko Anda?")}</h2>
             <p className="mx-auto mt-2 max-w-xl text-neutral-300">
@@ -223,6 +227,19 @@ export default async function Beranda() {
                 </Link>
               )}
             </div>
+            <div className="mx-auto mt-8 max-w-md border-t border-neutral-700 pt-6">
+              <p className="text-sm text-neutral-300">{t("Ada pertanyaan atau mau dibantu daftar? Hubungi kami lewat WhatsApp.")}</p>
+              <a
+                href={CONTACT.wa}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 font-medium text-white hover:bg-green-500"
+              >
+                <WhatsAppIcon />
+                {CONTACT.phone}
+              </a>
+              <p className="mt-2 text-sm text-neutral-400">{t("a.n. {name}", { name: CONTACT.name })}</p>
+            </div>
           </div>
         </section>
       </main>
@@ -230,6 +247,9 @@ export default async function Beranda() {
       <footer className="border-t border-neutral-200 py-8 text-sm text-neutral-500">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4">
           <MgPosLogo size={20} withName className="mr-auto opacity-70" />
+          <a href={CONTACT.wa} target="_blank" rel="noopener noreferrer" className="hover:text-neutral-900">
+            {t("WhatsApp {phone} ({name})", { phone: CONTACT.phone, name: CONTACT.name })}
+          </a>
           <Link href="/login" className="hover:text-neutral-900">{t("Masuk toko")}</Link>
           {canSignup && <Link href="/daftar" className="hover:text-neutral-900">{t("Daftar|aksi")}</Link>}
           <span>© {new Date().getFullYear()} MG-POS</span>
@@ -300,5 +320,13 @@ function HeroMock({ t }: { t: T }) {
         </table>
       </div>
     </div>
+  );
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden>
+      <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.85 9.85 0 0 0 12.04 2Zm0 18.15h-.01a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.25-8.23a8.2 8.2 0 0 1 8.23 8.24c0 4.54-3.7 8.23-8.23 8.23Zm4.52-6.16c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.13-.16.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.15-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.13-.15.17-.25.25-.42.08-.16.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.06-.1-.23-.16-.48-.29Z" />
+    </svg>
   );
 }
