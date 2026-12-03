@@ -4,9 +4,16 @@ import { endOfDay, jakartaDay } from "./time";
 export const REMIND_DAYS = 7;
 export const MONTH_CHOICES = [1, 3, 6, 12];
 
-export type SubSettings = { priceMonthly: number; trialDays: number; graceDays: number; payInfo: string };
-export const DEFAULT_SUB: SubSettings = { priceMonthly: 0, trialDays: 14, graceDays: 3, payInfo: "" };
-export const SUB_KEYS = { priceMonthly: "sub.priceMonthly", trialDays: "sub.trialDays", graceDays: "sub.graceDays", payInfo: "sub.payInfo" } as const;
+/** Satu paket untuk semua toko (sudah termasuk multi mata uang). Harga dalam rupiah. */
+export type SubSettings = { priceMonthly: number; priceYearly: number; trialDays: number; graceDays: number; payInfo: string };
+export const DEFAULT_SUB: SubSettings = { priceMonthly: 149_000, priceYearly: 1_500_000, trialDays: 14, graceDays: 3, payInfo: "" };
+export const SUB_KEYS = {
+  priceMonthly: "sub.priceMonthly",
+  priceYearly: "sub.priceYearly",
+  trialDays: "sub.trialDays",
+  graceDays: "sub.graceDays",
+  payInfo: "sub.payInfo",
+} as const;
 
 export function parseSubSettings(get: (key: string) => string | undefined): SubSettings {
   const num = (k: string, d: number) => {
@@ -15,10 +22,22 @@ export function parseSubSettings(get: (key: string) => string | undefined): SubS
   };
   return {
     priceMonthly: num(SUB_KEYS.priceMonthly, DEFAULT_SUB.priceMonthly),
+    priceYearly: num(SUB_KEYS.priceYearly, DEFAULT_SUB.priceYearly),
     trialDays: num(SUB_KEYS.trialDays, DEFAULT_SUB.trialDays),
     graceDays: num(SUB_KEYS.graceDays, DEFAULT_SUB.graceDays),
     payInfo: get(SUB_KEYS.payInfo) ?? "",
   };
+}
+
+/** Harga perpanjangan: 12 bulan pakai harga tahunan (kalau diisi), selain itu harga bulanan dikali jumlah bulan. */
+export function renewalPrice(s: Pick<SubSettings, "priceMonthly" | "priceYearly">, months: number) {
+  if (s.priceYearly > 0 && months % 12 === 0) return s.priceYearly * (months / 12);
+  return s.priceMonthly * months;
+}
+
+/** Hemat berapa rupiah setahun dibanding bayar bulanan 12 kali. */
+export function yearlySaving(s: Pick<SubSettings, "priceMonthly" | "priceYearly">) {
+  return s.priceYearly > 0 ? Math.max(0, s.priceMonthly * 12 - s.priceYearly) : 0;
 }
 
 export type SubState =
