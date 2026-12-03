@@ -830,4 +830,18 @@ export const EN: Record<string, string> = {
   "Toko baru gratis {n} hari. Pengingat muncul 7 hari sebelum masa aktif habis.": "New stores are free for {n} days. A reminder appears 7 days before the plan ends.",
   "Ya, MG-POS butuh koneksi internet. Koneksi data HP sudah cukup.": "Yes, MG-POS needs an internet connection. Mobile data is enough.",
   "{n} setoran": "{n} deposits",
+  // Import produk Excel
+  "Import produk dari Excel": "Import products from Excel",
+  "Tambah atau perbarui banyak produk sekaligus. Unduh template, isi satu baris per varian (nama, kategori, warna, ukuran, harga), lalu upload. Stok tidak berubah.": "Add or update many products at once. Download the template, fill in one row per variant (name, category, colour, size, prices), then upload. Stock does not change.",
+  "Unduh template kosong": "Download blank template",
+  "Unduh template berisi produk sekarang": "Download template with current products",
+  "Import produk selesai: {np} produk baru, {nv} varian baru, {pr} harga diperbarui.": "Product import finished: {np} new products, {nv} new variants, {pr} prices updated.",
+  "Kolom Nama produk dan Harga IDR tidak ditemukan. Pakai template dari halaman ini.": "Product name and IDR price columns were not found. Use the template from this page.",
+  "Cara mengisi template produk MG-POS": "How to fill in the MG-POS product template",
+  "1. Satu baris = satu varian (mis. Pashmina Ceruty warna Hitam). Isi Nama produk, Kategori, dan Harga IDR.": "1. One row = one variant (e.g. Pashmina Ceruty in Black). Fill in Product name, Category, and IDR price.",
+  "2. Warna, Ukuran, Harga MYR, dan Harga SGD opsional. Kategori yang belum ada dibuat otomatis.": "2. Colour, Size, MYR price, and SGD price are optional. Categories that don't exist yet are created automatically.",
+  "3. SKU boleh dikosongkan, nanti dibuat otomatis. Produk yang sudah ada dikenali dari SKU; jangan ubah SKU produk lama.": "3. SKU may be left empty; it will be generated automatically. Existing products are matched by SKU; do not change the SKU of existing products.",
+  "4. Untuk produk yang sudah ada, harga di file menggantikan harga di aplikasi kalau berbeda.": "4. For existing products, prices in the file replace the app prices if they differ.",
+  "5. Simpan sebagai .xlsx, lalu upload di menu Produk → Import produk dari Excel. Stok tidak berubah; isi stok lewat menu Stok.": "5. Save as .xlsx, then upload it in Products → Import products from Excel. Stock does not change; add stock in the Stock menu.",
+  "6. Kalau ada baris yang salah, tidak ada yang disimpan. Perbaiki baris yang disebut, lalu upload lagi.": "6. If any row is wrong, nothing is saved. Fix the rows listed, then upload again.",
 };

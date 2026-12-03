@@ -686,7 +686,15 @@ export type ImportState = { ok?: string; errors?: string[] } | null;
 
 const MAX_IMPORT_BYTES = 1.5 * 1024 * 1024;
 
-export async function importStockAction(_prev: ImportState, fd: FormData): Promise<ImportState> {
+export async function importStockAction(prev: ImportState, fd: FormData): Promise<ImportState> {
+  return runImport(fd, false);
+}
+
+export async function importProductsAction(prev: ImportState, fd: FormData): Promise<ImportState> {
+  return runImport(fd, true);
+}
+
+async function runImport(fd: FormData, products: boolean): Promise<ImportState> {
   const user = await requireAdmin();
   const t = await getT();
   const fmt = (p: ImportMessage) => (p.row ? t("Baris {row}: {msg}", { row: p.row, msg: t(p.key, p.vars) }) : t(p.key, p.vars));
@@ -694,15 +702,16 @@ export async function importStockAction(_prev: ImportState, fd: FormData): Promi
     const file = fd.get("file");
     if (!(file instanceof File) || !file.size) throw new BusinessError("Pilih file Excel (.xlsx).");
     if (file.size > MAX_IMPORT_BYTES) throw new BusinessError("Ukuran file maksimal 1,5 MB.");
-    const { rows, problems } = await parseStockFile(await file.arrayBuffer());
+    const { rows, problems } = await parseStockFile(await file.arrayBuffer(), { products });
     if (!rows.length) throw new ImportError(problems);
-    const mode = text(fd, "mode") === "SET" ? "SET" : "ADD";
+    const mode = products ? "PRODUCTS" : text(fd, "mode") === "SET" ? "SET" : "ADD";
     const s = await importStock(db, user, { locationId: int(fd, "locationId"), mode, rows, note: text(fd, "note") || undefined, parseProblems: problems });
     revalidatePath("/", "layout");
+    const vars = { rows: s.stockRows, qty: s.totalQty, np: s.newProducts, nv: s.newVariants, pr: s.updatedPrices };
     return {
-      ok: t("Import selesai: {rows} baris stok diperbarui (total {qty}), {np} produk baru, {nv} varian baru, {pr} harga diperbarui.", {
-        rows: s.stockRows, qty: s.totalQty, np: s.newProducts, nv: s.newVariants, pr: s.updatedPrices,
-      }),
+      ok: products
+        ? t("Import produk selesai: {np} produk baru, {nv} varian baru, {pr} harga diperbarui.", vars)
+        : t("Import selesai: {rows} baris stok diperbarui (total {qty}), {np} produk baru, {nv} varian baru, {pr} harga diperbarui.", vars),
     };
   } catch (e) {
     if (e instanceof ImportError) {

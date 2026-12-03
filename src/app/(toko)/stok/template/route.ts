@@ -1,14 +1,19 @@
 import { db } from "@/lib/db";
 import { getCurrentUser, isAdmin } from "@/lib/session";
 import { getT } from "@/lib/i18n";
-import { buildStockTemplate } from "@/lib/stock-import";
+import { buildProductTemplate, buildStockTemplate } from "@/lib/stock-import";
 
-/** Template Excel import stok, sudah terisi produk toko ini. ?kosong=1 untuk template tanpa produk. */
+/**
+ * Template Excel import stok, sudah terisi produk toko ini. ?kosong=1 untuk template tanpa produk,
+ * ?jenis=produk untuk template import produk (tanpa kolom Jumlah).
+ */
 export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user || !isAdmin(user)) return new Response("Tidak diizinkan", { status: 403 });
   const t = await getT();
-  const blank = new URL(req.url).searchParams.get("kosong") === "1";
+  const params = new URL(req.url).searchParams;
+  const blank = params.get("kosong") === "1";
+  const products = params.get("jenis") === "produk";
   const [variants, categories] = await Promise.all([
     blank
       ? []
@@ -19,11 +24,11 @@ export async function GET(req: Request) {
         }),
     db.category.findMany({ where: { businessId: user.businessId, active: true }, orderBy: { name: "asc" } }),
   ]);
-  const file = await buildStockTemplate(t, variants, categories.map((c) => c.name));
+  const file = await (products ? buildProductTemplate : buildStockTemplate)(t, variants, categories.map((c) => c.name));
   return new Response(new Uint8Array(file), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="template-stok-${user.business.slug}.xlsx"`,
+      "Content-Disposition": `attachment; filename="template-${products ? "produk" : "stok"}-${user.business.slug}.xlsx"`,
       "Cache-Control": "no-store",
     },
   });
