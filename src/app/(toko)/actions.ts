@@ -19,6 +19,7 @@ import { businessBlockReason, createBusinessWithOwner, getPlatformSettings, getS
 import { trialUntil } from "@/lib/subscription";
 import { readLogo } from "@/lib/logo";
 import { getT } from "@/lib/i18n";
+import { ImportError, importStock, parseStockFile, type ImportMessage } from "@/lib/stock-import";
 import type { Vars } from "@/lib/i18n-core";
 
 // ---------- helpers ----------
@@ -676,4 +677,40 @@ export async function saveCategory(fd: FormData) {
       await db.category.create({ data: { businessId: me.businessId, name } });
     }
   });
+}
+
+// ---------- import stok Excel ----------
+
+export type ImportState = { ok?: string; errors?: string[] } | null;
+
+const MAX_IMPORT_BYTES = 1.5 * 1024 * 1024;
+
+export async function importStockAction(_prev: ImportState, fd: FormData): Promise<ImportState> {
+  const user = await requireAdmin();
+  const t = await getT();
+  const fmt = (p: ImportMessage) => (p.row ? t("Baris {row}: {msg}", { row: p.row, msg: t(p.key, p.vars) }) : t(p.key, p.vars));
+  try {
+    const file = fd.get("file");
+    if (!(file instanceof File) || !file.size) throw new BusinessError("Pilih file Excel (.xlsx).");
+    if (file.size > MAX_IMPORT_BYTES) throw new BusinessError("Ukuran file maksimal 1,5 MB.");
+    const { rows, problems } = await parseStockFile(await file.arrayBuffer());
+    if (!rows.length) throw new ImportError(problems);
+    const mode = text(fd, "mode") === "SET" ? "SET" : "ADD";
+    const s = await importStock(db, user, { locationId: int(fd, "locationId"), mode, rows, note: text(fd, "note") || undefined, parseProblems: problems });
+    revalidatePath("/", "layout");
+    return {
+      ok: t("Import selesai: {rows} baris stok diperbarui (total {qty}), {np} produk baru, {nv} varian baru, {pr} harga diperbarui.", {
+        rows: s.stockRows, qty: s.totalQty, np: s.newProducts, nv: s.newVariants, pr: s.updatedPrices,
+      }),
+    };
+  } catch (e) {
+    if (e instanceof ImportError) {
+      const shown = e.problems.slice(0, 50).map(fmt);
+      if (e.problems.length > 50) shown.push(t("…dan {n} masalah lainnya.", { n: e.problems.length - 50 }));
+      return { errors: shown };
+    }
+    if (e instanceof BusinessError) return { errors: [t(e.key, e.vars)] };
+    console.error(e);
+    return { errors: [t("Terjadi kesalahan. Coba lagi atau hubungi admin.")] };
+  }
 }
