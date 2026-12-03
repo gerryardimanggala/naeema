@@ -37,7 +37,7 @@ test("status langganan: aktif, segera habis, tenggang, habis, gratis", () => {
 });
 
 test("pengaturan langganan: bawaan dan nilai tersimpan", () => {
-  assert.deepEqual(parseSubSettings(() => undefined), { priceMonthly: 149000, priceYearly: 1500000, trialDays: 14, graceDays: 3, payInfo: "" });
+  assert.deepEqual(parseSubSettings(() => undefined), { priceMonthly: 149000, priceYearly: 1500000, trialDays: 7, graceDays: 3, payInfo: "" });
   const v: Record<string, string> = { "sub.priceMonthly": "99000", "sub.trialDays": "7", "sub.graceDays": "0", "sub.payInfo": "BCA" };
   assert.deepEqual(parseSubSettings((k) => v[k]), { priceMonthly: 99000, priceYearly: 1500000, trialDays: 7, graceDays: 0, payInfo: "BCA" });
 });

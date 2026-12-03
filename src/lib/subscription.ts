@@ -6,7 +6,7 @@ export const MONTH_CHOICES = [1, 3, 6, 12];
 
 /** Satu paket untuk semua toko (sudah termasuk multi mata uang). Harga dalam rupiah. */
 export type SubSettings = { priceMonthly: number; priceYearly: number; trialDays: number; graceDays: number; payInfo: string };
-export const DEFAULT_SUB: SubSettings = { priceMonthly: 149_000, priceYearly: 1_500_000, trialDays: 14, graceDays: 3, payInfo: "" };
+export const DEFAULT_SUB: SubSettings = { priceMonthly: 149_000, priceYearly: 1_500_000, trialDays: 7, graceDays: 3, payInfo: "" };
 export const SUB_KEYS = {
   priceMonthly: "sub.priceMonthly",
   priceYearly: "sub.priceYearly",
