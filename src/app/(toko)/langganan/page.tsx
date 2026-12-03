@@ -57,7 +57,9 @@ export default async function LanggananPage() {
         <Card title={t("Cara perpanjang")} className="mb-4">
           {settings.priceMonthly > 0 && (
             <p className="mb-2 text-sm">
-              {t("Biaya: {price} per bulan.", { price: formatMoney(settings.priceMonthly, "IDR") })}
+              {settings.priceYearly > 0
+                ? t("Biaya: {price} per bulan, atau {yearly} per tahun.", { price: formatMoney(settings.priceMonthly, "IDR"), yearly: formatMoney(settings.priceYearly, "IDR") })
+                : t("Biaya: {price} per bulan.", { price: formatMoney(settings.priceMonthly, "IDR") })}
             </p>
           )}
           {settings.payInfo ? (

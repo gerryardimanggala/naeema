@@ -15,7 +15,7 @@ import {
 import { getT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import { getSubSettings } from "@/lib/platform";
-import { MONTH_CHOICES, subscriptionState } from "@/lib/subscription";
+import { MONTH_CHOICES, renewalPrice, subscriptionState } from "@/lib/subscription";
 import { subBadge } from "@/components/SubBadge";
 
 const pinProps = { type: "password", inputMode: "numeric", pattern: "[0-9]{4,8}", minLength: 4, maxLength: 8, autoComplete: "off", className: "input w-28" } as const;
@@ -80,7 +80,7 @@ export default async function AdminTokoPage({ params, searchParams }: { params: 
                 <label key={m} className="flex items-center gap-1 rounded-md border border-neutral-200 px-2 py-1 text-sm">
                   <input type="radio" name="months" value={m} defaultChecked={m === 1} required />
                   {t("{n} bulan", { n: m })}
-                  {subSettings.priceMonthly > 0 && <span className="text-xs text-neutral-500">· {formatMoney(subSettings.priceMonthly * m, "IDR")}</span>}
+                  {renewalPrice(subSettings, m) > 0 && <span className="text-xs text-neutral-500">· {formatMoney(renewalPrice(subSettings, m), "IDR")}</span>}
                 </label>
               ))}
             </div>
