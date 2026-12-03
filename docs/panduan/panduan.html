@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Panduan MG-POS</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Inter", Arial, sans-serif; color: #1c1917; font-size: 10.5pt; line-height: 1.55; margin: 0; }
+  h1, h2, h3 { font-family: "Inter Display", "Inter", sans-serif; line-height: 1.2; }
+  h2 { font-size: 19pt; margin: 0 0 4mm; padding-top: 2mm; break-after: avoid; }
+  h2 .num { display: inline-block; min-width: 10mm; color: #a8a29e; }
+  h3 { font-size: 12.5pt; margin: 6mm 0 2mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  section.chapter { break-before: page; }
+  .lead { color: #57534e; font-size: 11pt; margin-bottom: 5mm; }
+  figure { margin: 4mm 0 5mm; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; max-height: 150mm; border: 1px solid #e7e5e4; border-radius: 2mm; }
+  figure.tall img { max-height: 225mm; }
+  figure.phone img { max-height: 120mm; }
+  figcaption { font-size: 8.5pt; color: #78716c; margin-top: 1.5mm; }
+  .tip { background: #f5f5f4; border-left: 3px solid #1c1917; padding: 2.5mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; font-size: 10pt; }
+  .tip b:first-child { display: block; margin-bottom: 0.5mm; }
+  .warn { background: #fef3c7; border-left-color: #b45309; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border-bottom: 1px solid #e7e5e4; padding: 1.6mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #f5f5f4; font-weight: 600; }
+  td.c, th.c { text-align: center; }
+  .k { font-weight: 600; }
+  code { font-family: "JetBrains Mono", monospace; font-size: 9pt; background: #f5f5f4; padding: 0 1mm; border-radius: 1mm; }
+  /* sampul */
+  .cover { height: 255mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover .top img { width: 26mm; height: 26mm; }
+  .cover h1 { font-size: 40pt; margin: 14mm 0 4mm; letter-spacing: -0.5pt; }
+  .cover .sub { font-size: 15pt; color: #57534e; max-width: 140mm; }
+  .cover .meta { font-size: 10pt; color: #78716c; border-top: 1px solid #e7e5e4; padding-top: 4mm; }
+  .toc { break-before: page; }
+  .toc ol { list-style: none; padding: 0; columns: 2; column-gap: 10mm; }
+  .toc li { padding: 1.6mm 0; border-bottom: 1px dotted #d6d3d1; break-inside: avoid; }
+  .toc li span { color: #a8a29e; display: inline-block; width: 8mm; }
+  .steps { counter-reset: s; list-style: none; padding-left: 0; }
+  .steps > li { counter-increment: s; position: relative; padding-left: 9mm; margin-bottom: 2mm; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 0.3mm; width: 5.5mm; height: 5.5mm; border-radius: 50%; background: #1c1917; color: #fff; font-size: 8pt; font-weight: 700; text-align: center; line-height: 5.5mm; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: start; }
+</style>
+</head>
+<body>
+
+<!-- SAMPUL -->
+<div class="cover">
+  <div class="top">
+    <img src="mg-pos-icon.svg" alt="">
+    <h1>Panduan MG-POS</h1>
+    <div class="sub">Kasir, stok, pameran, dan kas untuk toko Anda. Panduan lengkap untuk pemilik, admin, dan staf toko.</div>
+  </div>
+  <div class="meta">
+    Versi Desember 2026 · Berlaku untuk aplikasi di <b>mgpos.id</b><br>
+    Contoh layar di panduan ini memakai toko contoh "Toko Contoh Hijab". Tampilan di toko Anda bisa sedikit berbeda.
+  </div>
+</div>
+
+<!-- DAFTAR ISI -->
+<div class="toc">
+  <h2>Daftar isi</h2>
+  <ol>
+    <li><span>1</span>Mengenal MG-POS</li>
+    <li><span>2</span>Masuk, akun, dan bahasa</li>
+    <li><span>3</span>Persiapan awal (pemilik)</li>
+    <li><span>4</span>Ringkasan</li>
+    <li><span>5</span>Kasir: mencatat penjualan</li>
+    <li><span>6</span>Penjualan, nota, dan struk</li>
+    <li><span>7</span>Kas: uang per orang dan setoran</li>
+    <li><span>8</span>Pengeluaran operasional</li>
+    <li><span>9</span>Stok</li>
+    <li><span>10</span>Pameran / event</li>
+    <li><span>11</span>Produk</li>
+    <li><span>12</span>Import dari Excel</li>
+    <li><span>13</span>Laporan</li>
+    <li><span>14</span>Langganan</li>
+    <li><span>15</span>Tanya jawab</li>
+  </ol>
+</div>
+
+<!-- 1 -->
+<section class="chapter">
+  <h2><span class="num">1</span>Mengenal MG-POS</h2>
+  <p class="lead">MG-POS adalah aplikasi kasir berbasis web untuk toko yang berjualan di banyak tempat sekaligus: toko offline, marketplace, dan pameran di dalam maupun luar negeri.</p>
+  <p>Yang bisa dilakukan dengan MG-POS:</p>
+  <ul>
+    <li><b>Mencatat setiap penjualan beserta sumbernya</b>: toko offline, marketplace (Shopee, Tokopedia, TikTok Shop, Lazada), atau pameran tertentu.</li>
+    <li><b>Berjualan dalam beberapa mata uang</b>: Rupiah (IDR), Ringgit (MYR), dan Dolar Singapura (SGD). Kurs dikunci di setiap nota, jadi laporan tetap benar walau kurs berubah.</li>
+    <li><b>Mengetahui siapa yang memegang uang</b>: setiap orang punya dompet kas sendiri. Setoran ke rekening tercatat dan dikonfirmasi.</li>
+    <li><b>Mengelola stok per lokasi</b>: gudang, toko, booth pameran, dan stok marketplace.</li>
+    <li><b>Mencetak struk</b> ke printer thermal 58/80 mm, dan menampilkan QR pembayaran ke pembeli.</li>
+    <li><b>Melihat laporan</b> penjualan, pengeluaran, dan rekonsiliasi uang per orang.</li>
+  </ul>
+  <p>MG-POS bisa dibuka dari laptop, tablet, atau HP lewat browser (Chrome disarankan). Tidak perlu memasang aplikasi.</p>
+
+  <h3>Peran pengguna</h3>
+  <p>Setiap orang di toko punya akun sendiri dengan salah satu dari tiga peran:</p>
+  <table>
+    <tr><th>Menu</th><th class="c">Owner</th><th class="c">Admin</th><th class="c">Staf</th></tr>
+    <tr><td>Ringkasan, Kasir, Kas, Pengeluaran</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td></tr>
+    <tr><td>Penjualan</td><td class="c">semua nota</td><td class="c">semua nota</td><td class="c">nota sendiri</td></tr>
+    <tr><td>Stok: lihat dan pindah lokasi</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td></tr>
+    <tr><td>Stok: barang masuk, import Excel, stock opname</td><td class="c">✓</td><td class="c">✓</td><td class="c">–</td></tr>
+    <tr><td>Event: lihat</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td></tr>
+    <tr><td>Event: buat event baru</td><td class="c">✓</td><td class="c">✓</td><td class="c">–</td></tr>
+    <tr><td>Batalkan penjualan, konfirmasi setoran, koreksi saldo</td><td class="c">✓</td><td class="c">✓</td><td class="c">–</td></tr>
+    <tr><td>Produk, Laporan, Pengaturan, Langganan</td><td class="c">✓</td><td class="c">✓</td><td class="c">–</td></tr>
+  </table>
+  <div class="tip"><b>Saran</b>Berikan peran Staf untuk penjaga toko dan tim pameran. Peran Admin cocok untuk orang yang mengurus keuangan atau stok.</div>
+</section>
+
+<!-- 2 -->
+<section class="chapter">
+  <h2><span class="num">2</span>Masuk, akun, dan bahasa</h2>
+  <h3>Masuk pertama kali di perangkat baru</h3>
+  <ol class="steps">
+    <li>Buka <b>mgpos.id/login</b>.</li>
+    <li>Ketik <b>kode toko</b> (diberikan pemilik toko, mis. <code>contoh</code>), lalu lanjut.</li>
+    <li>Pilih <b>nama</b> Anda, ketik <b>PIN</b> (4–8 angka), lalu tekan <b>Masuk</b>.</li>
+  </ol>
+  <div class="two">
+    <figure><img src="01-login-kode.jpg"><figcaption>Langkah 1: kode toko</figcaption></figure>
+    <figure><img src="02-login-pin.jpg"><figcaption>Langkah 2: nama dan PIN</figcaption></figure>
+  </div>
+  <p>Perangkat akan mengingat kode toko, jadi berikutnya cukup pilih nama dan ketik PIN. Sesi masuk berlaku 30 hari. Untuk berpindah ke toko lain, tekan <b>Ganti toko</b>.</p>
+  <div class="tip warn"><b>PIN salah 5 kali</b>Akun dikunci selama 15 menit. Kalau lupa PIN, minta Owner atau Admin membuat PIN baru di <b>Pengaturan → Pengguna</b>.</div>
+
+  <h3>Akun saya dan ganti PIN</h3>
+  <p>Klik nama Anda di kanan atas untuk membuka <b>Akun saya</b>. Di sana Anda bisa mengganti PIN: isi PIN lama, PIN baru, dan ulangi PIN baru. Tekan <b>Keluar</b> di kanan atas saat selesai memakai perangkat bersama.</p>
+
+  <h3>Bahasa Indonesia / English</h3>
+  <p>Tombol <b>ID | EN</b> di kanan atas mengganti bahasa tampilan. Pilihan bahasa disimpan di perangkat masing-masing, jadi tim di Malaysia atau Singapura bisa memakai bahasa Inggris tanpa mengubah tampilan orang lain. Format angka dan jam tetap mengikuti Indonesia (WIB).</p>
+</section>
+
+<!-- 3 -->
+<section class="chapter">
+  <h2><span class="num">3</span>Persiapan awal (pemilik)</h2>
+  <p class="lead">Lakukan sekali saat toko baru mulai memakai MG-POS. Semua ada di menu <b>Pengaturan</b>, kecuali produk dan stok.</p>
+  <ol class="steps">
+    <li><b>Bisnis</b>: periksa nama bisnis dan unggah logo (PNG/JPG/WEBP, maks. 512 KB). Logo tampil di halaman masuk, menu atas, dan struk. Catat <b>kode toko</b> untuk dibagikan ke tim.</li>
+    <li><b>Kategori produk</b>: mis. Hijab, Mukena, Manset. Kategori nonaktif tidak muncul saat menambah produk baru.</li>
+    <li><b>Lokasi stok</b>: tambahkan gudang, toko, atau stok marketplace. Booth pameran dibuat otomatis saat membuat event.</li>
+    <li><b>Pengguna</b>: tambahkan setiap orang dengan nama, peran, dan PIN awal. Centang mata uang dompet kas yang dibuat untuknya (mis. IDR dan MYR untuk tim pameran Malaysia).</li>
+    <li><b>Dompet &amp; rekening</b>: tambahkan rekening bank dan saldo marketplace. Dompet adalah tempat uang berada: dipegang orang, rekening bank, atau saldo marketplace.</li>
+    <li><b>Kurs ke IDR</b>: isi kurs MYR dan SGD. Kurs ini menjadi usulan di kasir, dan setiap nota menyimpan kursnya sendiri.</li>
+    <li><b>QR pembayaran</b> (opsional): unggah gambar QRIS, Touch 'n Go, DuitNow, atau PayNow, dan pilih dompet penerimanya.</li>
+    <li><b>Struk</b>: nama toko di struk, alamat, telepon/Instagram, lebar kertas (58 atau 80 mm), dan pesan di bawah struk.</li>
+    <li><b>Produk</b> (bab 11) dan <b>stok awal</b> (bab 9). Untuk banyak produk sekaligus, pakai import Excel (bab 12).</li>
+  </ol>
+  <figure class="tall"><img src="13-pengaturan.jpg"><figcaption>Halaman Pengaturan</figcaption></figure>
+</section>
+
+<!-- 4 -->
+<section class="chapter">
+  <h2><span class="num">4</span>Ringkasan</h2>
+  <p>Halaman pertama setelah masuk. Isinya:</p>
+  <ul>
+    <li><b>Penjualan hari ini</b> dan <b>bulan ini</b>, dipecah per sumber (pameran, marketplace, toko offline).</li>
+    <li><b>Uang dipegang orang</b>: total uang tunai yang masih di tangan tim, disetarakan ke rupiah.</li>
+    <li><b>Setoran menunggu konfirmasi</b>: setoran yang belum dikonfirmasi penerimanya.</li>
+    <li><b>Posisi uang per orang / rekening</b>: saldo setiap dompet. Untuk orang dengan beberapa mata uang, ada total setara rupiah.</li>
+  </ul>
+  <p>Tombol <b>+ Penjualan baru</b> langsung membuka Kasir.</p>
+  <figure><img src="03-ringkasan.jpg"><figcaption>Ringkasan untuk Owner</figcaption></figure>
+</section>
+
+<!-- 5 -->
+<section class="chapter">
+  <h2><span class="num">5</span>Kasir: mencatat penjualan</h2>
+  <p class="lead">Setiap transaksi dicatat di menu <b>Kasir</b>. Isi dari atas ke bawah.</p>
+  <ol class="steps">
+    <li><b>Sumber penjualan</b>: pilih <b>Toko offline</b>, <b>Marketplace</b> (lalu pilih marketplace dan isi nomor pesanan), atau <b>Pameran / event</b> (lalu pilih event-nya).</li>
+    <li><b>Stok diambil dari</b>: lokasi asal barang. Untuk pameran, otomatis booth event tersebut.</li>
+    <li><b>Mata uang dan kurs</b>: untuk pameran, otomatis mengikuti mata uang event. Kurs terisi dari Pengaturan dan bisa diubah sesuai kurs hari itu.</li>
+    <li><b>Pilih produk</b>: ketuk kartu produk untuk menambahkannya ke nota. Pakai kotak cari untuk nama, warna, atau SKU. Angka <i>stok</i> di kartu menunjukkan stok di lokasi yang dipilih.</li>
+    <li>Di bagian <b>Nota</b>, ubah jumlah atau harga bila perlu, dan isi <b>diskon</b> kalau ada.</li>
+    <li><b>Pembayaran &amp; penerima uang</b>: pilih cara bayar (Tunai, Transfer, QR / e-wallet, Kartu, Saldo marketplace) dan <b>Uang masuk ke</b> dompet siapa. Jumlah otomatis sama dengan total.</li>
+    <li>Tekan <b>Simpan penjualan</b>. Centang <i>Langsung buka struk setelah simpan</i> kalau ingin langsung mencetak.</li>
+  </ol>
+  <figure><img src="04-kasir.jpg"><figcaption>Kasir untuk penjualan di pameran dalam Ringgit</figcaption></figure>
+  <h3>Bayar campur dan QR</h3>
+  <ul>
+    <li><b>+ bayar campur</b>: untuk pembeli yang membayar sebagian tunai dan sebagian transfer. Total semua baris pembayaran harus sama dengan total nota.</li>
+    <li><b>Bayar pakai QR</b>: muncul kalau ada QR pembayaran untuk mata uang tersebut. Tekan <b>Tampilkan QR ke pembeli</b> untuk menampilkan gambar QR besar di layar. Uangnya otomatis tercatat masuk ke dompet pemilik QR.</li>
+  </ul>
+  <div class="tip"><b>Harga dalam MYR/SGD</b>Kalau produk belum punya harga resmi dalam mata uang tersebut, harga dihitung dari harga IDR dibagi kurs dan diberi tanda bintang (*). Isi harga resmi di menu Produk supaya harga di pameran rapi.</div>
+  <div class="two">
+    <div>
+      <h3>Di HP</h3>
+      <p>Di layar HP, daftar produk tampil penuh. Bilah hitam di bawah menunjukkan jumlah barang dan total. Ketuk <b>lihat nota</b> untuk membuka nota, mengisi pembayaran, dan menyimpan.</p>
+      <div class="tip"><b>Stok minus</b>Penjualan tetap bisa disimpan walau stok di lokasi itu 0, supaya transaksi tidak tertahan. Stok akan tampil merah (minus). Rapikan lewat stock opname.</div>
+    </div>
+    <figure class="phone"><img src="04m-kasir-hp.jpg"><figcaption>Kasir di HP</figcaption></figure>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="chapter">
+  <h2><span class="num">6</span>Penjualan, nota, dan struk</h2>
+  <p>Menu <b>Penjualan</b> menampilkan daftar nota. Owner dan Admin melihat semua nota; Staf hanya melihat nota yang dia input. Saring berdasarkan tanggal, sumber, dan event.</p>
+  <figure><img src="05-penjualan.jpg"><figcaption>Daftar penjualan</figcaption></figure>
+  <h3>Detail nota</h3>
+  <p>Klik nomor nota untuk melihat sumber, event, lokasi stok, kasir, kurs, barang, dan pembayaran. Nomor nota berformat <code>NM-TahunBulanTanggal-Urutan</code>.</p>
+  <figure><img src="06-nota.jpg"><figcaption>Detail nota</figcaption></figure>
+  <h3>Cetak struk</h3>
+  <ul>
+    <li><b>Cetak</b>: untuk printer yang sudah terpasang di laptop/HP (USB, atau Bluetooth lewat aplikasi seperti RawBT). Pilih ukuran kertas 58/80 mm dan margin "None".</li>
+    <li><b>Cetak ke printer Bluetooth</b>: langsung ke printer thermal dari Chrome di Android atau laptop.</li>
+  </ul>
+  <figure><img src="06b-struk.jpg"><figcaption>Halaman struk</figcaption></figure>
+  <h3>Membatalkan penjualan</h3>
+  <p>Kalau ada salah input, Owner atau Admin bisa membatalkan nota di bagian bawah detail nota: isi alasan, lalu tekan <b>Batalkan &amp; kembalikan stok</b>. Stok kembali ke lokasinya dan uang keluar dari dompet penerima. Nota yang dibatalkan tetap tersimpan sebagai riwayat. Setelah itu, catat ulang penjualan yang benar di Kasir.</p>
+</section>
+
+<!-- 7 -->
+<section class="chapter">
+  <h2><span class="num">7</span>Kas: uang per orang dan setoran</h2>
+  <p class="lead">Menu <b>Kas</b> menjawab pertanyaan "uang toko sekarang ada di siapa?".</p>
+  <ul>
+    <li><b>Posisi uang</b>: saldo setiap dompet, berikut total uang masuk dan keluar. Saldo = uang dari penjualan + uang masuk lain − pengeluaran − setoran yang sudah dikonfirmasi.</li>
+    <li><b>Setor uang</b>: catat saat menyerahkan uang ke rekening atau ke orang lain. Kalau mata uangnya berbeda (mis. MYR disetor ke rekening IDR), isi juga jumlah yang diterima.</li>
+    <li><b>Menunggu konfirmasi</b>: setoran baru mengurangi saldo pengirim setelah penerima atau Admin menekan <b>Uang sudah diterima</b>. Tekan <b>Tolak</b> kalau uangnya tidak sampai.</li>
+    <li><b>Tukar valas / pindah dompet</b>: mis. menukar MYR ke IDR di money changer. Tukar antar dompet sendiri langsung berlaku.</li>
+    <li><b>Koreksi saldo</b> (Admin): untuk saldo awal atau selisih hitung fisik, wajib dengan alasan.</li>
+    <li><b>Riwayat mutasi kas</b>: semua setoran, pengeluaran, tukar valas, dan koreksi.</li>
+  </ul>
+  <figure class="tall"><img src="07-kas.jpg"><figcaption>Halaman Kas</figcaption></figure>
+</section>
+
+<!-- 8 -->
+<section class="chapter">
+  <h2><span class="num">8</span>Pengeluaran operasional</h2>
+  <p>Menu <b>Pengeluaran</b> untuk biaya rutin toko (sewa, gaji, listrik, internet, packing, iklan) dan biaya pameran (sewa booth, transport, akomodasi, makan).</p>
+  <ol class="steps">
+    <li>Isi tanggal, kategori, <b>Dibayar dari</b> (dompet yang mengeluarkan uang), jumlah, dan keterangan.</li>
+    <li>Kalau biaya ini untuk pameran, pilih <b>Event</b>-nya supaya masuk ke perhitungan hasil event.</li>
+    <li>Tekan <b>Catat pengeluaran</b>. Saldo dompet langsung berkurang.</li>
+  </ol>
+  <p>Di bagian atas terlihat total bulan ini (setara rupiah), total per mata uang, dan rincian per kategori. Pakai tombol ‹ › untuk pindah bulan. Pengeluaran yang salah bisa <b>Dibatalkan</b> oleh Admin atau orang yang mencatatnya.</p>
+  <figure><img src="08-pengeluaran.jpg"><figcaption>Pengeluaran operasional</figcaption></figure>
+</section>
+
+<!-- 9 -->
+<section class="chapter">
+  <h2><span class="num">9</span>Stok</h2>
+  <p class="lead">Menu <b>Stok</b> menampilkan stok setiap varian di setiap lokasi. Stok berkurang otomatis setiap ada penjualan.</p>
+  <table>
+    <tr><th style="width:32mm">Tab</th><th>Gunanya</th></tr>
+    <tr><td class="k">Stok per lokasi</td><td>Tabel stok per gudang, toko, dan booth. Angka merah = stok minus; total ≤ 5 ditandai oranye.</td></tr>
+    <tr><td class="k">Barang masuk</td><td>Catat hasil produksi atau restock: pilih lokasi tujuan, isi jumlah per produk, simpan.</td></tr>
+    <tr><td class="k">Import Excel</td><td>Isi atau perbarui stok banyak produk sekaligus dari file Excel (bab 12).</td></tr>
+    <tr><td class="k">Pindah lokasi</td><td>Pindahkan stok antar lokasi, mis. dari gudang ke booth pameran. Bisa dipakai Staf.</td></tr>
+    <tr><td class="k">Stock opname</td><td>Isi jumlah fisik hasil hitung; sistem mencatat selisihnya sebagai koreksi.</td></tr>
+    <tr><td class="k">Riwayat</td><td>200 mutasi stok terakhir: barang masuk, pindah, terjual, batal jual, koreksi.</td></tr>
+  </table>
+  <figure><img src="09-stok.jpg"><figcaption>Stok per lokasi</figcaption></figure>
+  <figure><img src="09b-stok-pindah.jpg"><figcaption>Pindah stok antar lokasi</figcaption></figure>
+</section>
+
+<!-- 10 -->
+<section class="chapter">
+  <h2><span class="num">10</span>Pameran / event</h2>
+  <p class="lead">Setiap event punya lokasi stok sendiri (booth) dan mata uangnya sendiri, jadi hasil setiap pameran terlihat terpisah.</p>
+  <ol class="steps">
+    <li><b>Buat event</b> (Owner/Admin) di menu <b>Event</b>: nama pameran, kota, negara, tanggal mulai dan selesai, mata uang penjualan, dan catatan (mis. nomor booth).</li>
+    <li><b>Kirim stok ke booth</b>: dari halaman event, pindahkan barang dari gudang ke booth.</li>
+    <li><b>Jual di pameran</b>: di Kasir, pilih sumber <b>Pameran / event</b> dan event-nya. Uang masuk ke dompet tim pameran dalam mata uang event.</li>
+    <li><b>Catat biaya event</b> di Pengeluaran dengan memilih event-nya.</li>
+    <li><b>Setelah event selesai</b>: di halaman event, pilih lokasi tujuan lalu tekan <b>Kembalikan sisa stok</b>. Tim menyetor uang hasil pameran lewat menu Kas.</li>
+  </ol>
+  <p>Halaman detail event menampilkan penjualan (mata uang event dan setara IDR), pengeluaran event, perkiraan hasil bersih (belum termasuk HPP), dompet penerima uang, dan tabel stok booth: dibawa, terjual, dikembalikan, dan sisa.</p>
+  <figure><img src="10b-event-detail.jpg"><figcaption>Detail event</figcaption></figure>
+</section>
+
+<!-- 11 -->
+<section class="chapter">
+  <h2><span class="num">11</span>Produk</h2>
+  <h3>Menambah produk</h3>
+  <p>Di menu <b>Produk</b> (Owner/Admin), isi kartu <b>Tambah produk</b>:</p>
+  <ul>
+    <li><b>Nama produk</b> dan <b>kategori</b>.</li>
+    <li><b>Kode SKU dasar</b>, mis. <code>PSC</code> untuk Pashmina Ceruty.</li>
+    <li><b>Warna</b> dan <b>ukuran</b>, pisahkan dengan koma. Satu varian dibuat untuk setiap kombinasi warna dan ukuran.</li>
+    <li><b>Harga IDR</b> (wajib), serta <b>harga MYR dan SGD</b> (opsional) untuk dijual di pameran luar negeri.</li>
+  </ul>
+  <p>SKU tiap varian dibuat otomatis dari kode dasar, warna, dan ukuran, mis. <code>PSC-HITA</code> untuk Hitam atau <code>PSC-SPIN</code> untuk Soft Pink. Kalau ada SKU yang sama, diberi akhiran <code>-2</code>, <code>-3</code>.</p>
+  <h3>Mengubah produk dan varian</h3>
+  <p>Klik nama produk untuk mengubah nama, kategori, status aktif, serta SKU, warna, ukuran, dan harga setiap varian, atau menambah varian baru. Produk atau varian yang tidak dijual lagi cukup dinonaktifkan; riwayat penjualannya tetap aman.</p>
+  <figure><img src="11-produk.jpg"><figcaption>Daftar produk</figcaption></figure>
+</section>
+
+<!-- 12 -->
+<section class="chapter">
+  <h2><span class="num">12</span>Import dari Excel</h2>
+  <p class="lead">Untuk memasukkan atau memperbarui banyak produk dan stok sekaligus. Ada dua jenis import dengan template masing-masing.</p>
+  <table>
+    <tr><th></th><th>Import produk</th><th>Import stok</th></tr>
+    <tr><td class="k">Tempat</td><td>Produk → Import produk dari Excel</td><td>Stok → tab Import Excel</td></tr>
+    <tr><td class="k">Gunanya</td><td>Menambah produk/varian baru dan memperbarui harga</td><td>Mengisi stok (dan boleh sekaligus menambah produk baru)</td></tr>
+    <tr><td class="k">Mengubah stok?</td><td>Tidak</td><td>Ya, di lokasi yang dipilih</td></tr>
+  </table>
+  <h3>Kolom template</h3>
+  <table>
+    <tr><th style="width:30mm">Kolom</th><th>Isi</th></tr>
+    <tr><td class="k">SKU</td><td>Kode varian. Produk lama dikenali dari SKU, jangan diubah. Untuk produk baru boleh dikosongkan, nanti dibuat otomatis.</td></tr>
+    <tr><td class="k">Nama produk</td><td>Wajib untuk produk baru. Varian dengan nama sama digabung jadi satu produk.</td></tr>
+    <tr><td class="k">Kategori</td><td>Wajib untuk produk baru. Kategori yang belum ada dibuat otomatis.</td></tr>
+    <tr><td class="k">Warna, Ukuran</td><td>Opsional. Satu baris = satu varian.</td></tr>
+    <tr><td class="k">Harga IDR</td><td>Wajib untuk produk baru. Kalau berbeda dengan di aplikasi, harga diperbarui.</td></tr>
+    <tr><td class="k">Harga MYR, SGD</td><td>Opsional, mis. <code>35</code> atau <code>35,50</code>.</td></tr>
+    <tr><td class="k">Jumlah</td><td>Hanya di template stok. Bilangan bulat 0 atau lebih. Kosong = stok tidak diubah.</td></tr>
+  </table>
+  <h3>Langkah</h3>
+  <ol class="steps">
+    <li>Unduh template. Template "berisi produk sekarang" sudah memuat semua produk aktif toko.</li>
+    <li>Isi di Excel atau Google Sheets, lalu simpan sebagai <b>.xlsx</b> (maks. 2.000 baris, 1,5 MB).</li>
+    <li>Upload file. Untuk import stok, pilih lokasi dan cara import:
+      <ul>
+        <li><b>Tambah ke stok (barang masuk)</b>: Jumlah ditambahkan ke stok yang ada. Cocok untuk restock atau stok awal.</li>
+        <li><b>Ganti stok (stock opname)</b>: stok di lokasi itu diganti dengan Jumlah di file; selisihnya dicatat sebagai koreksi.</li>
+      </ul>
+    </li>
+  </ol>
+  <div class="tip"><b>Kalau ada yang salah</b>Semua baris diperiksa dulu. Kalau ada satu saja yang salah, tidak ada yang disimpan, dan daftar masalah tampil per nomor baris (mis. "Baris 17: Isi Kategori untuk produk baru Bergo."). Perbaiki baris tersebut lalu upload lagi.</div>
+  <figure><img src="09c-stok-import.jpg"><figcaption>Tab Import Excel di menu Stok</figcaption></figure>
+</section>
+
+<!-- 13 -->
+<section class="chapter">
+  <h2><span class="num">13</span>Laporan</h2>
+  <p>Menu <b>Laporan</b> (Owner/Admin). Pilih periode <b>Dari</b>–<b>Sampai</b>, lalu tekan <b>Tampilkan</b>. Semua nilai disetarakan ke rupiah dengan kurs saat transaksi.</p>
+  <ul>
+    <li>Penjualan per <b>sumber</b>, per <b>marketplace</b>, per <b>pameran</b>, per <b>mata uang</b>, per <b>kategori produk</b>, dan per <b>kasir</b>.</li>
+    <li><b>Rekonsiliasi uang per orang</b>: uang dari penjualan, uang masuk lain, pengeluaran, yang disetor, dan saldo saat ini. Bandingkan saldo dengan uang fisik; jika beda, catat lewat Kas → Koreksi saldo beserta alasannya.</li>
+    <li><b>Produk terlaris</b> dan <b>pengeluaran</b> per kategori.</li>
+    <li><b>Unduh CSV penjualan</b> untuk diolah di Excel atau diserahkan ke akuntan.</li>
+  </ul>
+  <figure class="tall"><img src="12-laporan.jpg"><figcaption>Laporan</figcaption></figure>
+</section>
+
+<!-- 14 -->
+<section class="chapter">
+  <h2><span class="num">14</span>Langganan</h2>
+  <p>Menu <b>Langganan</b> (Owner/Admin) menampilkan masa aktif MG-POS untuk toko Anda.</p>
+  <ul>
+    <li><b>Biaya</b>: Rp 149.000 per bulan, atau Rp 1.500.000 per tahun. Sudah termasuk semua fitur, termasuk multi mata uang.</li>
+    <li><b>Toko baru</b> mendapat masa coba gratis.</li>
+    <li><b>Pengingat</b> muncul di bagian atas aplikasi 7 hari sebelum masa aktif habis.</li>
+    <li>Setelah habis ada <b>masa tenggang</b> beberapa hari. Setelah itu toko terkunci sampai diperpanjang. <b>Data toko tetap aman</b> dan bisa dipakai lagi setelah perpanjangan.</li>
+  </ul>
+  <h3>Cara perpanjang</h3>
+  <ol class="steps">
+    <li>Hubungi admin MG-POS dan lakukan pembayaran sesuai petunjuk di halaman Langganan. Sebutkan <b>kode toko</b> Anda.</li>
+    <li>Setelah pembayaran dikonfirmasi admin, masa aktif langsung diperpanjang. Riwayat perpanjangan tampil di halaman yang sama.</li>
+  </ol>
+  <figure><img src="15-langganan.jpg"><figcaption>Halaman Langganan</figcaption></figure>
+</section>
+
+<!-- 15 -->
+<section class="chapter">
+  <h2><span class="num">15</span>Tanya jawab</h2>
+  <h3>Saya lupa PIN.</h3>
+  <p>Minta Owner atau Admin mengisi PIN baru untuk Anda di <b>Pengaturan → Pengguna</b>, lalu ganti sendiri di <b>Akun saya</b>.</p>
+  <h3>Ada staf yang keluar.</h3>
+  <p>Di <b>Pengaturan → Pengguna</b>, tekan <b>nonaktifkan</b>. Pastikan uang di dompetnya sudah disetor (cek di Kas). Riwayat transaksinya tetap tersimpan.</p>
+  <h3>Salah input penjualan.</h3>
+  <p>Owner/Admin membatalkan nota tersebut (bab 6), lalu penjualan yang benar dicatat ulang.</p>
+  <h3>Stok di aplikasi berbeda dengan stok fisik.</h3>
+  <p>Hitung fisik, lalu pakai <b>Stok → Stock opname</b> untuk satu barang, atau <b>Import Excel → Ganti stok</b> untuk banyak barang sekaligus.</p>
+  <h3>Uang tunai di tangan berbeda dengan saldo di aplikasi.</h3>
+  <p>Cek riwayat di Kas dan Laporan → Rekonsiliasi. Jika memang ada selisih, Admin mencatat <b>Koreksi saldo</b> beserta alasannya.</p>
+  <h3>Kurs hari ini berbeda dengan kurs di aplikasi.</h3>
+  <p>Ubah kurs langsung di Kasir sebelum menyimpan, atau perbarui di Pengaturan → Kurs ke IDR. Nota lama tidak berubah karena setiap nota menyimpan kursnya sendiri.</p>
+  <h3>Struk tidak keluar di printer.</h3>
+  <p>Pastikan printer menyala dan terhubung. Untuk printer Bluetooth di Android, pakai Chrome dan tombol <b>Cetak ke printer Bluetooth</b>, atau aplikasi RawBT dengan tombol <b>Cetak</b>. Pilih ukuran kertas yang sesuai dan margin "None".</p>
+  <h3>Butuh bantuan lain?</h3>
+  <p>Hubungi admin MG-POS dan sebutkan kode toko Anda.</p>
+</section>
+
+</body>
+</html>
