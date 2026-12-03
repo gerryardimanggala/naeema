@@ -22,6 +22,9 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Kontak MG-POS untuk calon pelanggan (WhatsApp). */
 const CONTACT = { name: "Mustika Tri Rahayu", phone: "+62 815-4681-2454", wa: "https://wa.me/6281546812454" };
 
+/** Panduan penggunaan (PDF, bisa dibuka tanpa masuk). */
+const GUIDE_URL = "/panduan/panduan-mg-pos.pdf";
+
 const FEATURES: { icon: string; title: string; text: string }[] = [
   { icon: "🧾", title: "Kasir cepat di HP atau tablet", text: "Cari produk, pilih varian, terima tunai, transfer, atau QR. Tidak perlu pasang aplikasi, cukup buka di browser." },
   { icon: "💱", title: "Multi mata uang", text: "Jualan dalam Rupiah, Ringgit Malaysia, atau Dolar Singapura. Kurs dikunci di setiap nota, laporan tetap disetarakan ke Rupiah." },
@@ -80,6 +83,7 @@ export default async function Beranda() {
             <a href="#fitur" className="hover:text-neutral-900">{t("Fitur")}</a>
             <a href="#harga" className="hover:text-neutral-900">{t("Harga|menu")}</a>
             <a href="#tanya" className="hover:text-neutral-900">{t("Tanya jawab")}</a>
+            <a href={GUIDE_URL} target="_blank" rel="noopener" className="hover:text-neutral-900">{t("Panduan")}</a>
             <a href="#kontak" className="hover:text-neutral-900">{t("Kontak")}</a>
           </nav>
           <LangSwitch lang={lang} className="shrink-0" />
@@ -146,6 +150,21 @@ export default async function Beranda() {
               </li>
             ))}
           </ol>
+          <a
+            href={GUIDE_URL}
+            target="_blank"
+            rel="noopener"
+            className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-neutral-200 bg-white p-5 hover:border-neutral-400"
+          >
+            <span className="text-2xl" aria-hidden>📘</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{t("Panduan penggunaan MG-POS (PDF)")}</span>
+              <span className="block text-sm text-neutral-600">
+                {t("Langkah demi langkah untuk pemilik, admin, dan staf: kasir, kas, stok, event, import Excel, sampai laporan.")}
+              </span>
+            </span>
+            <span className="btn-secondary shrink-0">{t("Buka panduan")}</span>
+          </a>
         </section>
 
         {/* Harga */}
@@ -250,6 +269,7 @@ export default async function Beranda() {
           <a href={CONTACT.wa} target="_blank" rel="noopener noreferrer" className="hover:text-neutral-900">
             {t("WhatsApp {phone} ({name})", { phone: CONTACT.phone, name: CONTACT.name })}
           </a>
+          <a href={GUIDE_URL} target="_blank" rel="noopener" className="hover:text-neutral-900">{t("Panduan")}</a>
           <Link href="/login" className="hover:text-neutral-900">{t("Masuk toko")}</Link>
           {canSignup && <Link href="/daftar" className="hover:text-neutral-900">{t("Daftar|aksi")}</Link>}
           <span>© {new Date().getFullYear()} MG-POS</span>
