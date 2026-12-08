@@ -2,6 +2,7 @@
 // Tambah artikel baru: tambahkan objek di POSTS (slug unik, tanggal format YYYY-MM-DD). Otomatis masuk sitemap.
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { MD_POSTS, type MdPost } from "./blog-posts";
 
 export type Post = {
   slug: string;
@@ -130,6 +131,41 @@ export const POSTS: Post[] = [
     ),
   },
 ];
+
+/**
+ * Markdown sederhana untuk artikel: "## Judul", "### Subjudul", paragraf, daftar "- " dan "1. ",
+ * **tebal**, dan [teks](/link). Baris kosong memisahkan blok.
+ */
+export function renderMd(md: string): ReactNode {
+  const blocks = md.trim().split(/\n\s*\n/);
+  return blocks.map((b, i) => {
+    const lines = b.trim().split("\n").map((l) => l.trim());
+    if (lines[0].startsWith("### ")) return <h3 key={i} className="mt-8 text-xl font-bold tracking-tight">{inline(lines[0].slice(4))}</h3>;
+    if (lines[0].startsWith("## ")) return <H2 key={i}>{inline(lines[0].slice(3))}</H2>;
+    if (lines.every((l) => l.startsWith("- "))) return <UL key={i}>{lines.map((l, j) => <li key={j}>{inline(l.slice(2))}</li>)}</UL>;
+    if (lines.every((l) => /^\d+\. /.test(l))) return <OL key={i}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\d+\. /, ""))}</li>)}</OL>;
+    return <P key={i}>{inline(lines.join(" "))}</P>;
+  });
+}
+
+function inline(text: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  const re = /\*\*(.+?)\*\*|\[(.+?)\]\((.+?)\)/g;
+  let last = 0;
+  for (let m; (m = re.exec(text)); ) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push(m[1] ? <strong key={m.index}>{m[1]}</strong> : <A key={m.index} href={m[3]}>{m[2]}</A>);
+    last = re.lastIndex;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+function fromMd(p: MdPost): Post {
+  return { ...p, updated: p.updated ?? p.published, body: renderMd(p.md) };
+}
+
+POSTS.push(...MD_POSTS.map(fromMd));
 
 export function getPost(slug: string) {
   return POSTS.find((p) => p.slug === slug);
