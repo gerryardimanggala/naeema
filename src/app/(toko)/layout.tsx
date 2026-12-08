@@ -3,7 +3,7 @@ import { getCurrentUser, isAdmin } from "@/lib/session";
 import { logout } from "./actions";
 import { MgPosLogo, StoreLogo } from "@/components/brand";
 import { ROLES } from "@/lib/constants";
-import NavLinks from "./NavLinks";
+import Sidebar, { type NavGroup } from "./NavLinks";
 import { getLang, getT } from "@/lib/i18n";
 import LangSwitch from "@/components/LangSwitch";
 import { businessSubscription } from "@/lib/platform";
@@ -23,51 +23,60 @@ export default async function TokoLayout({ children }: { children: React.ReactNo
   const t = await getT();
   const sub = user ? await businessSubscription(user.business) : null;
   const locked = !!sub && isLocked(sub);
-  const links = locked
-    ? [["/langganan", t("Langganan")]]
+  const admin = !!user && isAdmin(user);
+  // Menu dikelompokkan per kategori. Grup kosong (mis. Laporan untuk kasir) tidak ditampilkan.
+  const raw: { title?: string; links: (string[] | false)[] }[] = locked
+    ? [{ links: [["/langganan", "Langganan"]] }]
     : user
     ? [
-        ["/", "Ringkasan"],
-        ["/kasir", "Kasir"],
-        ["/penjualan", "Penjualan"],
-        ["/kas", "Kas"],
-        ["/pengeluaran", "Pengeluaran"],
-        ["/stok", "Stok"],
-        ["/event", "Event|menu"],
-        ...(isAdmin(user)
-          ? [
-              ["/produk", "Produk|menu"],
-              ["/laporan", "Laporan"],
-              ["/pengaturan", "Pengaturan"],
-              ...(sub?.kind === "free" ? [] : [["/langganan", "Langganan"]]),
-            ]
-          : []),
-        [GUIDE_URL, "Panduan"],
-      ].map(([href, label]) => [href, t(label)])
+        { links: [["/", "Ringkasan"]] },
+        { title: "Penjualan|grup", links: [["/kasir", "Kasir"], ["/penjualan", "Riwayat penjualan"], ["/event", "Event|menu"]] },
+        { title: "Produk & stok", links: [admin && ["/produk", "Produk|menu"], ["/stok", "Stok"]] },
+        { title: "Keuangan", links: [["/kas", "Kas"], ["/pengeluaran", "Pengeluaran"]] },
+        { title: "Laporan", links: [admin && ["/laporan", "Laporan penjualan"], admin && ["/laporan/brand", "Laporan per brand"]] },
+        {
+          title: "Toko",
+          links: [admin && ["/pengaturan", "Pengaturan"], admin && sub?.kind !== "free" && ["/langganan", "Langganan"]],
+        },
+        { links: [[GUIDE_URL, "Panduan"]] },
+      ]
     : [];
+  const groups: NavGroup[] = raw
+    .map((g) => ({
+      title: g.title ? t(g.title) : undefined,
+      links: g.links.filter((l): l is string[] => !!l).map(([href, label]) => [href, t(label)] as [string, string]),
+    }))
+    .filter((g) => g.links.length);
   return (
     <>
       {user && (
-        <header className="print:hidden z-10 sm:sticky sm:top-0 border-b border-neutral-200 bg-white/95 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pt-2">
-            <Link href="/" className="flex min-w-0 flex-1 items-center gap-2">
+        <Sidebar
+          groups={groups}
+          menuLabel={t("Menu")}
+          closeLabel={t("Tutup")}
+          top={
+            <Link href="/" className="flex min-w-0 items-center gap-2">
               <StoreLogo business={user.business} size={32} />
-              <span className="truncate text-lg font-black tracking-tight">{user.business.name}</span>
+              <span className="truncate text-base font-black tracking-tight">{user.business.name}</span>
             </Link>
-            <form action={logout} className="flex shrink-0 items-center gap-1 text-xs text-neutral-500">
-              <Link href="/akun" className="max-w-[8rem] truncate rounded-md px-2 py-1 hover:bg-neutral-100">
-                {user.name}
-                <span className="hidden sm:inline"> · {t(ROLES[user.role])}</span>
+          }
+          bottom={
+            <div className="space-y-2 text-sm">
+              <Link href="/akun" className="block truncate rounded-md px-2.5 py-1.5 text-neutral-700 hover:bg-neutral-100">
+                <span className="font-medium">{user.name}</span>
+                <span className="text-neutral-500"> · {t(ROLES[user.role])}</span>
               </Link>
-              <button className="rounded-md px-2 py-1 hover:bg-neutral-100">{t("Keluar")}</button>
-            </form>
-            <LangSwitch lang={lang} className="shrink-0" />
-          </div>
-          <div className="mx-auto max-w-6xl px-3 pb-2 pt-1.5">
-            <NavLinks links={links as [string, string][]} />
-          </div>
-        </header>
+              <div className="flex items-center justify-between gap-2 px-2.5">
+                <form action={logout}>
+                  <button className="rounded-md py-1 text-neutral-500 hover:text-neutral-900">{t("Keluar")}</button>
+                </form>
+                <LangSwitch lang={lang} />
+              </div>
+            </div>
+          }
+        />
       )}
+      <div className={user ? "lg:pl-64 print:pl-0" : ""}>
       {sub && (sub.kind === "expiring" || sub.kind === "grace") && (
         <div className={`print:hidden border-b px-4 py-2 text-center text-sm ${sub.kind === "grace" ? "border-red-200 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
           {sub.kind === "grace"
@@ -91,6 +100,7 @@ export default async function TokoLayout({ children }: { children: React.ReactNo
         )}
         {!user && <LangSwitch lang={lang} />}
       </footer>
+      </div>
     </>
   );
 }

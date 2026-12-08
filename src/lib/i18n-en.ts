@@ -935,4 +935,11 @@ export const EN: Record<string, string> = {
   "Brand yang sudah ada:": "Existing brands:",
   "(belum ada; brand baru dibuat otomatis)": "(none yet; new brands are created automatically)",
   "Brand {name} berbeda dengan baris {prev} untuk produk yang sama.": "Brand {name} differs from row {prev} for the same product.",
+  // Menu sidebar
+  "Menu": "Menu",
+  "Penjualan|grup": "Sales",
+  "Riwayat penjualan": "Sales history",
+  "Produk & stok": "Products & stock",
+  "Keuangan": "Finance",
+  "Laporan penjualan": "Sales report",
 };
