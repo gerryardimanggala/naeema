@@ -43,7 +43,7 @@ export default async function LaporanPage({ searchParams }: { searchParams: SP }
     db.sale.groupBy({ by: ["eventId"], _sum: { totalIdr: true }, _count: true, where: { ...where, channel: "EVENT" } }),
     db.sale.groupBy({ by: ["currency"], _sum: { total: true, totalIdr: true }, where }),
     db.sale.groupBy({ by: ["cashierId"], _sum: { totalIdr: true }, _count: true, where }),
-    db.saleItem.findMany({ where: { sale: where }, include: { variant: { include: { product: { include: { category: true } } } }, sale: true } }),
+    db.saleItem.findMany({ where: { sale: where }, include: { variant: { include: { product: { include: { category: true, brand: true } } } }, sale: true } }),
     db.cashMove.findMany({ where: { businessId: bid, type: "EXPENSE", status: "CONFIRMED", date: { gte: start, lte: end } }, include: { fromWallet: true } }),
     db.event.findMany({ where: { businessId: bid } }),
     db.user.findMany({ where: { businessId: bid } }),
@@ -54,10 +54,11 @@ export default async function LaporanPage({ searchParams }: { searchParams: SP }
   ]);
   const total = byChannel.reduce((s, c) => s + (c._sum.totalIdr ?? 0), 0);
 
-  const productMap = new Map<string, { label: string; category: string; qty: number; idr: number }>();
+  const productMap = new Map<string, { label: string; category: string; brandId: number; brand: string; qty: number; idr: number }>();
   for (const i of items) {
     const key = i.variant.product.name;
-    const p = productMap.get(key) ?? { label: key, category: i.variant.product.category.name, qty: 0, idr: 0 };
+    const pr = i.variant.product;
+    const p = productMap.get(key) ?? { label: key, category: pr.category.name, brandId: pr.brandId ?? 0, brand: pr.brand?.name ?? t("Tanpa brand"), qty: 0, idr: 0 };
     p.qty += i.qty;
     p.idr += Math.round(fromMinor(i.qty * i.price, i.sale.currency) * (i.sale.total / Math.max(1, i.sale.subtotal)) * i.sale.rateToIdr);
     productMap.set(key, p);
@@ -65,6 +66,13 @@ export default async function LaporanPage({ searchParams }: { searchParams: SP }
   const products = [...productMap.values()].sort((a, b) => b.qty - a.qty);
   const categoryMap = new Map<string, number>();
   for (const p of products) categoryMap.set(p.category, (categoryMap.get(p.category) ?? 0) + p.idr);
+  const brandMap = new Map<number, { label: string; value: number }>();
+  for (const p of products) {
+    const b = brandMap.get(p.brandId) ?? { label: p.brand, value: 0 };
+    b.value += p.idr;
+    brandMap.set(p.brandId, b);
+  }
+  const hasBrands = [...brandMap.keys()].some((k) => k !== 0);
 
   const expenseByCat = new Map<string, Map<string, number>>();
   for (const e of expenses) {
@@ -88,6 +96,7 @@ export default async function LaporanPage({ searchParams }: { searchParams: SP }
   return (
     <div>
       <PageHeader title={t("Laporan")} desc={t("{from} - {to} · semua nilai disetarakan ke IDR dengan kurs saat transaksi", { from: fmtDate(start), to: fmtDate(end) })}>
+        <Link href={`/laporan/brand?${qs}`} className="btn-secondary">{t("Laporan per brand")}</Link>
         <Link href={`/laporan/export?${qs}`} className="btn-secondary">{t("Unduh CSV penjualan")}</Link>
       </PageHeader>
       <form className="card mb-4 flex flex-wrap items-end gap-3">
@@ -128,6 +137,12 @@ export default async function LaporanPage({ searchParams }: { searchParams: SP }
         <Card title={t("Per kategori produk")}>
           <Bars rows={[...categoryMap.entries()].map(([k, v]) => ({ label: k, value: v }))} t={t} />
         </Card>
+        {hasBrands && (
+          <Card title={t("Per brand")}>
+            <Bars rows={[...brandMap.values()].sort((a, b) => b.value - a.value)} t={t} />
+            <Link href={`/laporan/brand?${qs}`} className="mt-3 inline-block text-sm underline">{t("Lihat detail per brand")}</Link>
+          </Card>
+        )}
         <Card title={t("Per kasir")}>
           <Bars rows={byCashier.map((c) => ({ label: users.find((u) => u.id === c.cashierId)?.name ?? "-", value: c._sum.totalIdr ?? 0, sub: t("{n} nota", { n: c._count }) }))} t={t} />
         </Card>

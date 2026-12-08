@@ -14,17 +14,18 @@ export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const blank = params.get("kosong") === "1";
   const products = params.get("jenis") === "produk";
-  const [variants, categories] = await Promise.all([
+  const [variants, categories, brands] = await Promise.all([
     blank
       ? []
       : db.variant.findMany({
           where: { businessId: user.businessId, active: true, product: { active: true } },
-          include: { prices: true, product: { include: { category: true } } },
+          include: { prices: true, product: { include: { category: true, brand: true } } },
           orderBy: [{ product: { name: "asc" } }, { sku: "asc" }],
         }),
     db.category.findMany({ where: { businessId: user.businessId, active: true }, orderBy: { name: "asc" } }),
+    db.brand.findMany({ where: { businessId: user.businessId, active: true }, orderBy: { name: "asc" } }),
   ]);
-  const file = await (products ? buildProductTemplate : buildStockTemplate)(t, variants, categories.map((c) => c.name));
+  const file = await (products ? buildProductTemplate : buildStockTemplate)(t, variants, categories.map((c) => c.name), brands.map((b) => b.name));
   return new Response(new Uint8Array(file), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

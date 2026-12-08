@@ -42,11 +42,14 @@ model Product {
   name       String
   categoryId Int
   category   Category  @relation(fields: [categoryId], references: [id])
+  brandId    Int? // opsional: merek produk, untuk laporan per brand
+  brand      Brand?    @relation(fields: [brandId], references: [id], onDelete: SetNull)
   active     Boolean   @default(true)
   variants   Variant[]
   createdAt  DateTime  @default(now())
 
   @@index([businessId])
+  @@index([brandId])
 }
 
 model Variant {
@@ -325,6 +328,7 @@ model Business {
   products             Product[]
   variants             Variant[]
   categories           Category[]
+  brands               Brand[]
   events               Event[]
   locations            Location[]
   sales                Sale[]
@@ -344,6 +348,19 @@ model Category {
   name       String
   active     Boolean   @default(true)
   products   Product[]
+
+  @@unique([businessId, name])
+}
+
+/// Merek produk (mis. brand sendiri dan brand titipan), dikelola di Pengaturan seperti kategori.
+model Brand {
+  id         Int       @id @default(autoincrement())
+  businessId Int
+  business   Business  @relation(fields: [businessId], references: [id])
+  name       String
+  active     Boolean   @default(true)
+  products   Product[]
+  createdAt  DateTime  @default(now())
 
   @@unique([businessId, name])
 }
