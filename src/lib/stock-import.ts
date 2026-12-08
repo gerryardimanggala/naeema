@@ -15,6 +15,7 @@ export const COLUMNS = [
   { key: "sku", label: "SKU", width: 16 },
   { key: "name", label: "Nama produk", width: 28 },
   { key: "category", label: "Kategori", width: 16 },
+  { key: "brand", label: "Brand", width: 14 },
   { key: "color", label: "Warna", width: 14 },
   { key: "size", label: "Ukuran", width: 10 },
   { key: "priceIdr", label: "Harga IDR", width: 13 },
@@ -29,6 +30,7 @@ const HEADER_ALIASES: Record<ColKey, string[]> = {
   sku: ["sku", "kodesku", "kodebarang", "kode", "code"],
   name: ["namaproduk", "produk", "nama", "namabarang", "productname", "product", "name"],
   category: ["kategori", "category"],
+  brand: ["brand", "merek", "merk", "brandproduk"],
   color: ["warna", "color", "colour"],
   size: ["ukuran", "size"],
   priceIdr: ["hargaidr", "idrprice", "harga", "hargarp", "price", "priceidr"],
@@ -42,6 +44,7 @@ export type ImportRow = {
   sku: string;
   name: string;
   category: string;
+  brand: string;
   color: string;
   size: string;
   priceIdr: number | null;
@@ -66,6 +69,7 @@ export type ImportSummary = {
   newProducts: number;
   newVariants: number;
   updatedPrices: number;
+  updatedBrands: number;
   stockRows: number;
   totalQty: number;
 };
@@ -170,6 +174,7 @@ function readRows(ws: ExcelJS.Worksheet, headerRow: number, cols: Partial<Record
       sku: txt(r, "sku").toUpperCase().replace(/\s+/g, ""),
       name: txt(r, "name"),
       category: txt(r, "category"),
+      brand: txt(r, "brand"),
       color: txt(r, "color"),
       size: txt(r, "size"),
       priceIdr: null,
@@ -211,7 +216,7 @@ function makeSku(name: string, color: string, size: string, used: Set<string>) {
 
 type Plan =
   | { kind: "existing"; row: ImportRow; variantId: number; prices: { currency: string; price: number }[]; priceIdr?: number }
-  | { kind: "new"; row: ImportRow; sku: string; productKey: string; productName: string; categoryName: string; existingProductId?: number };
+  | { kind: "new"; row: ImportRow; sku: string; productKey: string; productName: string; categoryName: string; brandName: string; existingProductId?: number };
 
 /**
  * Simpan isi file: produk/varian baru dibuat, harga yang berubah diperbarui, lalu stok
@@ -229,10 +234,11 @@ export async function importStock(
   if (input.mode !== "PRODUCTS" && !loc) throw new BusinessError("Lokasi tidak ditemukan.");
   if (!input.rows.length) throw new ImportError([{ key: "Tidak ada baris produk di file ini." }]);
 
-  const [variants, products, categories] = await Promise.all([
+  const [variants, products, categories, brands] = await Promise.all([
     db.variant.findMany({ where: { businessId: bid }, include: { prices: true, product: true } }),
     db.product.findMany({ where: { businessId: bid } }),
     db.category.findMany({ where: { businessId: bid } }),
+    db.brand.findMany({ where: { businessId: bid } }),
   ]);
   const bySku = new Map(variants.map((v) => [v.sku, v]));
   const byNameDetail = new Map(variants.map((v) => [`${lower(v.product.name)}|${lower(v.color)}|${lower(v.size)}`, v]));
@@ -242,6 +248,26 @@ export async function importStock(
   const seenSku = new Map<string, number>();
   const seenNew = new Map<string, number>();
   const newProductCategory = new Map<string, string>(); // kategori produk baru dari baris sebelumnya di file
+  const brandById = new Map(brands.map((b) => [b.id, b]));
+  const brandNames = new Map(brands.map((b) => [lower(b.name), b]));
+  // Brand yang ditulis di file per produk (kunci = nama produk huruf kecil), supaya satu produk tidak dapat dua brand.
+  const fileBrand = new Map<string, { name: string; row: number }>();
+  const brandUpdates = new Map<number, string>(); // produk lama yang brand-nya diganti lewat file
+  const noteBrand = (row: ImportRow, productKey: string, fail: (key: string, vars?: Vars) => void) => {
+    if (!row.brand) return true;
+    const prev = fileBrand.get(productKey);
+    if (prev && lower(prev.name) !== lower(row.brand)) {
+      fail("Brand {name} berbeda dengan baris {prev} untuk produk yang sama.", { name: row.brand, prev: prev.row });
+      return false;
+    }
+    if (!prev) fileBrand.set(productKey, { name: row.brand, row: row.row });
+    return true;
+  };
+  const planBrandUpdate = (row: ImportRow, product: { id: number; brandId: number | null }) => {
+    if (!row.brand) return;
+    const current = product.brandId ? brandById.get(product.brandId)?.name : undefined;
+    if (lower(current) !== lower(row.brand)) brandUpdates.set(product.id, row.brand);
+  };
 
   const problems: ImportMessage[] = [];
   const plans: Plan[] = [];
@@ -257,6 +283,7 @@ export async function importStock(
     }
     const existing = row.sku ? bySku.get(row.sku) : row.name ? byNameDetail.get(`${lower(row.name)}|${lower(row.color)}|${lower(row.size)}`) : undefined;
     if (existing) {
+      if (noteBrand(row, lower(existing.product.name), fail)) planBrandUpdate(row, existing.product);
       const prices: { currency: string; price: number }[] = [];
       for (const [cur, p] of [["MYR", row.priceMyr], ["SGD", row.priceSgd]] as const) {
         if (p != null && p !== existing.prices.find((x) => x.currency === cur)?.price) prices.push({ currency: cur, price: p });
@@ -279,6 +306,8 @@ export async function importStock(
     }
     seenNew.set(detailKey, row.row);
     const product = productByName.get(lower(row.name));
+    if (!noteBrand(row, lower(row.name), fail)) continue;
+    if (product) planBrandUpdate(row, product);
     const categoryName =
       row.category ||
       (product ? categories.find((c) => c.id === product.categoryId)?.name : newProductCategory.get(lower(row.name))) ||
@@ -290,18 +319,33 @@ export async function importStock(
     let sku = row.sku;
     if (sku) usedSkus.add(sku);
     else sku = makeSku(row.name, row.color, row.size, usedSkus);
-    plans.push({ kind: "new", row, sku, productKey: lower(row.name), productName: row.name, categoryName, existingProductId: product?.id });
+    plans.push({ kind: "new", row, sku, productKey: lower(row.name), productName: row.name, categoryName, brandName: row.brand, existingProductId: product?.id });
   }
   // Masalah saat membaca file (harga/jumlah salah) digabung supaya semua tampil sekaligus.
   problems.push(...(input.parseProblems ?? []));
   if (problems.length) throw new ImportError(problems.sort((a, b) => (a.row ?? 0) - (b.row ?? 0)));
 
-  const summary: ImportSummary = { newProducts: 0, newVariants: 0, updatedPrices: 0, stockRows: 0, totalQty: 0 };
+  const summary: ImportSummary = { newProducts: 0, newVariants: 0, updatedPrices: 0, updatedBrands: 0, stockRows: 0, totalQty: 0 };
   const note = input.note || "Import Excel";
   await db.$transaction(
     async (tx) => {
       const categoryIds = new Map<string, number>([...categoryNames].map(([k, c]) => [k, c.id]));
       const productIds = new Map<string, number>([...productByName].map(([k, p]) => [k, p.id]));
+      // Brand yang belum ada dibuat otomatis, seperti kategori.
+      const brandIds = new Map<string, number>([...brandNames].map(([k, b]) => [k, b.id]));
+      const brandId = async (name: string) => {
+        if (!name) return null;
+        let id = brandIds.get(lower(name));
+        if (!id) {
+          id = (await tx.brand.create({ data: { businessId: bid, name: name.slice(0, 60) } })).id;
+          brandIds.set(lower(name), id);
+        }
+        return id;
+      };
+      for (const [productId, name] of brandUpdates) {
+        await tx.product.update({ where: { id: productId }, data: { brandId: await brandId(name) } });
+        summary.updatedBrands++;
+      }
       for (const plan of plans) {
         let variantId: number;
         if (plan.kind === "existing") {
@@ -324,7 +368,8 @@ export async function importStock(
               categoryId = (await tx.category.create({ data: { businessId: bid, name: plan.categoryName } })).id;
               categoryIds.set(ck, categoryId);
             }
-            productId = (await tx.product.create({ data: { businessId: bid, name: plan.productName, categoryId } })).id;
+            const pBrand = plan.brandName || fileBrand.get(plan.productKey)?.name || "";
+            productId = (await tx.product.create({ data: { businessId: bid, name: plan.productName, categoryId, brandId: await brandId(pBrand) } })).id;
             productIds.set(plan.productKey, productId);
             summary.newProducts++;
           }
@@ -381,20 +426,20 @@ type TemplateVariant = {
   size: string | null;
   priceIdr: number;
   prices: { currency: string; price: number }[];
-  product: { name: string; category: { name: string } };
+  product: { name: string; category: { name: string }; brand?: { name: string } | null };
 };
 
 /** Template Excel siap pakai. Kalau toko sudah punya produk, semua varian aktif sudah terisi; tinggal isi Jumlah. */
-export async function buildStockTemplate(t: T, variants: TemplateVariant[], categories: string[]): Promise<Buffer> {
-  return buildTemplate(t, variants, categories, false);
+export async function buildStockTemplate(t: T, variants: TemplateVariant[], categories: string[], brands: string[] = []): Promise<Buffer> {
+  return buildTemplate(t, variants, categories, false, brands);
 }
 
 /** Template import produk: kolom sama tanpa Jumlah. */
-export async function buildProductTemplate(t: T, variants: TemplateVariant[], categories: string[]): Promise<Buffer> {
-  return buildTemplate(t, variants, categories, true);
+export async function buildProductTemplate(t: T, variants: TemplateVariant[], categories: string[], brands: string[] = []): Promise<Buffer> {
+  return buildTemplate(t, variants, categories, true, brands);
 }
 
-async function buildTemplate(t: T, variants: TemplateVariant[], categories: string[], products: boolean): Promise<Buffer> {
+async function buildTemplate(t: T, variants: TemplateVariant[], categories: string[], products: boolean, brands: string[]): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "MG-POS";
   const cols = products ? COLUMNS.filter((c) => c.key !== "qty") : COLUMNS;
@@ -413,7 +458,7 @@ async function buildTemplate(t: T, variants: TemplateVariant[], categories: stri
       return p ? p.price / 100 : null;
     };
     ws.addRow({
-      sku: v.sku, name: v.product.name, category: v.product.category.name, color: v.color ?? "", size: v.size ?? "",
+      sku: v.sku, name: v.product.name, category: v.product.category.name, brand: v.product.brand?.name ?? "", color: v.color ?? "", size: v.size ?? "",
       priceIdr: v.priceIdr, priceMyr: price("MYR"), priceSgd: price("SGD"), ...(products ? {} : { qty: null }),
     });
   }
@@ -439,16 +484,20 @@ async function buildTemplate(t: T, variants: TemplateVariant[], categories: stri
     [""],
     [t("1. Satu baris = satu varian (mis. Pashmina Ceruty warna Hitam). Isi Nama produk, Kategori, dan Harga IDR.")],
     [t("2. Warna, Ukuran, Harga MYR, dan Harga SGD opsional. Kategori yang belum ada dibuat otomatis.")],
+    [t("Brand (opsional): isi untuk memasang atau mengganti brand produk. Brand yang belum ada dibuat otomatis. Kosongkan kalau tidak ingin mengubah brand.")],
     [t("3. SKU boleh dikosongkan, nanti dibuat otomatis. Produk yang sudah ada dikenali dari SKU; jangan ubah SKU produk lama.")],
     [t("4. Untuk produk yang sudah ada, harga di file menggantikan harga di aplikasi kalau berbeda.")],
     [t("5. Simpan sebagai .xlsx, lalu upload di menu Produk → Import produk dari Excel. Stok tidak berubah; isi stok lewat menu Stok.")],
     [t("6. Kalau ada baris yang salah, tidak ada yang disimpan. Perbaiki baris yang disebut, lalu upload lagi.")],
     [""],
     [t("Contoh baris produk baru:"), true],
-    [`${t("Nama produk")}: Pashmina Ceruty · ${t("Kategori")}: Hijab · ${t("Warna")}: Soft Pink · ${t("Harga IDR")}: 89000 · ${t("Harga MYR")}: 35`],
+    [`${t("Nama produk")}: Pashmina Ceruty · ${t("Kategori")}: Hijab · ${t("Brand")}: Naeema · ${t("Warna")}: Soft Pink · ${t("Harga IDR")}: 89000 · ${t("Harga MYR")}: 35`],
     [""],
     [t("Kategori yang sudah ada:"), true],
     [categories.length ? categories.join(", ") : t("(belum ada; kategori baru dibuat otomatis)")],
+    [""],
+    [t("Brand yang sudah ada:"), true],
+    [brands.length ? brands.join(", ") : t("(belum ada; brand baru dibuat otomatis)")],
   ];
   const stockLines: [string, boolean?][] = [
     [t("Cara mengisi template stok MG-POS"), true],
@@ -457,6 +506,7 @@ async function buildTemplate(t: T, variants: TemplateVariant[], categories: stri
     [t("2. Produk yang sudah ada dikenali dari SKU. Jangan ubah SKU produk lama.")],
     [t("3. Produk baru: tambahkan baris di bawahnya dengan Nama produk, Kategori, dan Harga IDR. SKU boleh dikosongkan, nanti dibuat otomatis.")],
     [t("4. Warna dan Ukuran opsional. Satu baris = satu varian (mis. Pashmina Ceruty warna Hitam).")],
+    [t("Brand (opsional): isi untuk memasang atau mengganti brand produk. Brand yang belum ada dibuat otomatis. Kosongkan kalau tidak ingin mengubah brand.")],
     [t("5. Harga MYR dan SGD opsional. Kalau harga di file berbeda dengan di aplikasi, harga di aplikasi ikut diperbarui.")],
     [t("6. Simpan sebagai .xlsx, lalu upload di menu Stok → Import Excel. Pilih lokasi dan cara import:")],
     [t("   • Tambah ke stok (barang masuk): Jumlah ditambahkan ke stok yang ada.")],
@@ -464,10 +514,13 @@ async function buildTemplate(t: T, variants: TemplateVariant[], categories: stri
     [t("7. Kalau ada baris yang salah, tidak ada yang disimpan. Perbaiki baris yang disebut, lalu upload lagi.")],
     [""],
     [t("Contoh baris produk baru:"), true],
-    [`${t("Nama produk")}: Pashmina Ceruty · ${t("Kategori")}: Hijab · ${t("Warna")}: Hitam · ${t("Harga IDR")}: 89000 · ${t("Harga MYR")}: 35 · ${t("Jumlah|qty")}: 50`],
+    [`${t("Nama produk")}: Pashmina Ceruty · ${t("Kategori")}: Hijab · ${t("Brand")}: Naeema · ${t("Warna")}: Hitam · ${t("Harga IDR")}: 89000 · ${t("Harga MYR")}: 35 · ${t("Jumlah|qty")}: 50`],
     [""],
     [t("Kategori yang sudah ada:"), true],
     [categories.length ? categories.join(", ") : t("(belum ada; kategori baru dibuat otomatis)")],
+    [""],
+    [t("Brand yang sudah ada:"), true],
+    [brands.length ? brands.join(", ") : t("(belum ada; brand baru dibuat otomatis)")],
   ];
   for (const [text, bold] of products ? productLines : stockLines) {
     const row = help.addRow([text]);

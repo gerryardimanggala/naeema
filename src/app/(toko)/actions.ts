@@ -270,6 +270,14 @@ async function ownCategory(businessId: number, id: number) {
   return c;
 }
 
+/** Brand opsional: 0/kosong = tanpa brand. */
+async function ownBrand(businessId: number, id: number) {
+  if (!id) return null;
+  const b = await db.brand.findFirst({ where: { id, businessId } });
+  if (!b) throw new BusinessError("Brand tidak ditemukan.");
+  return b;
+}
+
 export async function createProduct(fd: FormData) {
   const user = await requireAdmin();
   const bid = user.businessId;
@@ -278,6 +286,7 @@ export async function createProduct(fd: FormData) {
     const base = text(fd, "skuBase").toUpperCase();
     if (!name || !base) throw new BusinessError("Nama, kategori, dan kode SKU wajib diisi.");
     const category = await ownCategory(bid, int(fd, "categoryId"));
+    const brand = await ownBrand(bid, int(fd, "brandId"));
     const priceIdr = money(fd, "priceIdr", "IDR")!;
     const myr = money(fd, "priceMyr", "MYR", false);
     const sgd = money(fd, "priceSgd", "SGD", false);
@@ -287,7 +296,7 @@ export async function createProduct(fd: FormData) {
     // SKU yang sudah dipakai di toko ini, supaya SKU baru tidak bentrok (mis. "Soft Pink" dan "Soft Blue").
     const used = new Set((await db.variant.findMany({ where: { businessId: bid }, select: { sku: true } })).map((v) => v.sku));
     await db.$transaction(async (tx) => {
-      const p = await tx.product.create({ data: { businessId: bid, name, categoryId: category.id } });
+      const p = await tx.product.create({ data: { businessId: bid, name, categoryId: category.id, brandId: brand?.id ?? null } });
       for (const [color, size] of combos) {
         const sku = variantSku(base, color, size, used);
         await tx.variant.create({
@@ -350,7 +359,8 @@ export async function saveProduct(fd: FormData) {
     if (!name) throw new BusinessError("Nama wajib diisi.");
     if (!(await db.product.count({ where: { id, businessId: user.businessId } }))) throw new BusinessError("Produk tidak ditemukan.");
     const category = await ownCategory(user.businessId, int(fd, "categoryId"));
-    await db.product.update({ where: { id }, data: { name, categoryId: category.id, active: fd.get("active") === "on" } });
+    const brand = await ownBrand(user.businessId, int(fd, "brandId"));
+    await db.product.update({ where: { id }, data: { name, categoryId: category.id, brandId: brand?.id ?? null, active: fd.get("active") === "on" } });
   });
 }
 
@@ -704,6 +714,38 @@ export async function saveCategory(fd: FormData) {
   });
 }
 
+export async function saveBrand(fd: FormData) {
+  const me = await requireAdmin();
+  const id = int(fd, "id");
+  await attempt("/pengaturan", id ? "Brand disimpan." : "Brand ditambahkan.", async () => {
+    const name = text(fd, "name").slice(0, 60);
+    if (!name) throw new BusinessError("Nama brand wajib diisi.");
+    const dup = await db.brand.findFirst({ where: { businessId: me.businessId, name: { equals: name, mode: "insensitive" } } });
+    if (dup && dup.id !== id) throw new BusinessError('Brand "{name}" sudah ada.', { name });
+    if (id) {
+      const { count } = await db.brand.updateMany({
+        where: { id, businessId: me.businessId },
+        data: { name, active: fd.get("active") === "on" },
+      });
+      if (!count) throw new BusinessError("Brand tidak ditemukan.");
+    } else {
+      await db.brand.create({ data: { businessId: me.businessId, name } });
+    }
+  });
+}
+
+/** Pasang/ganti brand untuk banyak produk sekaligus dari daftar produk. */
+export async function setProductsBrand(fd: FormData) {
+  const me = await requireAdmin();
+  const ret = text(fd, "back");
+  await attempt(/^\/produk(\?[\w=&%-]*)?$/.test(ret) ? ret : "/produk", "Brand produk diperbarui.", async () => {
+    const ids = fd.getAll("productIds").map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+    if (!ids.length) throw new BusinessError("Centang produk yang ingin diubah brand-nya.");
+    const brand = await ownBrand(me.businessId, int(fd, "brandId"));
+    await db.product.updateMany({ where: { id: { in: ids }, businessId: me.businessId }, data: { brandId: brand?.id ?? null } });
+  });
+}
+
 // ---------- import stok Excel ----------
 
 export type ImportState = { ok?: string; errors?: string[] } | null;
@@ -731,11 +773,11 @@ async function runImport(fd: FormData, products: boolean): Promise<ImportState> 
     const mode = products ? "PRODUCTS" : text(fd, "mode") === "SET" ? "SET" : "ADD";
     const s = await importStock(db, user, { locationId: int(fd, "locationId"), mode, rows, note: text(fd, "note") || undefined, parseProblems: problems });
     revalidatePath("/", "layout");
-    const vars = { rows: s.stockRows, qty: s.totalQty, np: s.newProducts, nv: s.newVariants, pr: s.updatedPrices };
+    const vars = { rows: s.stockRows, qty: s.totalQty, np: s.newProducts, nv: s.newVariants, pr: s.updatedPrices, br: s.updatedBrands };
     return {
       ok: products
-        ? t("Import produk selesai: {np} produk baru, {nv} varian baru, {pr} harga diperbarui.", vars)
-        : t("Import selesai: {rows} baris stok diperbarui (total {qty}), {np} produk baru, {nv} varian baru, {pr} harga diperbarui.", vars),
+        ? t("Import produk selesai: {np} produk baru, {nv} varian baru, {pr} harga diperbarui, {br} brand produk diperbarui.", vars)
+        : t("Import selesai: {rows} baris stok diperbarui (total {qty}), {np} produk baru, {nv} varian baru, {pr} harga diperbarui, {br} brand produk diperbarui.", vars),
     };
   } catch (e) {
     if (e instanceof ImportError) {

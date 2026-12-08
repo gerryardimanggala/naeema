@@ -64,18 +64,27 @@ export default async function ProductDetail({ params, searchParams }: { params: 
   });
   if (!product) notFound();
   // Kategori nonaktif tetap ditampilkan kalau sedang dipakai produk ini.
-  const categories = await db.category.findMany({
-    where: { businessId: me.businessId, OR: [{ active: true }, { id: product.categoryId }] },
-    orderBy: { name: "asc" },
-  });
+  const [categories, brands] = await Promise.all([
+    db.category.findMany({
+      where: { businessId: me.businessId, OR: [{ active: true }, { id: product.categoryId }] },
+      orderBy: { name: "asc" },
+    }),
+    db.brand.findMany({
+      where: { businessId: me.businessId, OR: [{ active: true }, ...(product.brandId ? [{ id: product.brandId }] : [])] },
+      orderBy: { name: "asc" },
+    }),
+  ]);
   return (
     <div>
       <PageHeader title={product.name}>
+        {product.brandId && (
+          <Link href={`/laporan/brand?brand=${product.brandId}`} className="btn-secondary">{t("Laporan brand")}</Link>
+        )}
         <Link href="/produk" className="btn-secondary">{t("Kembali")}</Link>
       </PageHeader>
       <Flash ok={str(sp.ok)} error={str(sp.error)} />
       <Card title={t("Data produk")} className="mb-4">
-        <form action={saveProduct} className="grid items-end gap-3 sm:grid-cols-4">
+        <form action={saveProduct} className="grid items-end gap-3 sm:grid-cols-5">
           <input type="hidden" name="id" value={product.id} />
           <div className="sm:col-span-2">
             <label className="label">{t("Nama")}</label>
@@ -86,6 +95,15 @@ export default async function ProductDetail({ params, searchParams }: { params: 
             <select name="categoryId" defaultValue={product.categoryId} className="input">
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label">{t("Brand")}</label>
+            <select name="brandId" defaultValue={product.brandId ?? ""} className="input">
+              <option value="">{t("Tanpa brand")}</option>
+              {brands.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
               ))}
             </select>
           </div>

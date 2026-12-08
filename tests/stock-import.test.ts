@@ -70,22 +70,23 @@ test("template berisi produk toko; isi Jumlah dan tambah produk baru lalu import
   const ws = wb.worksheets[0];
   assert.equal(ws.getRow(1).getCell(1).value, "SKU");
   assert.equal(ws.getRow(2).getCell(1).value, "PC-HTM");
-  assert.equal(ws.getRow(2).getCell(7).value, 35); // harga MYR
-  ws.getRow(2).getCell(9).value = 40; // PC-HTM
+  assert.equal(ws.getRow(2).getCell(8).value, 35); // harga MYR
+  ws.getRow(2).getCell(10).value = 40; // PC-HTM
   // PC-MOC dibiarkan kosong: stok tidak berubah.
-  ws.getRow(4).values = ["", "Bergo Instan", "Bergo", "Sage", "M", 65000, "25,00", null, 12];
-  ws.getRow(5).values = ["", "Bergo Instan", "", "Sage", "L", "Rp 65.000", null, null, 3];
+  ws.getRow(4).values = ["", "Bergo Instan", "Bergo", "Naeema", "Sage", "M", 65000, "25,00", null, 12];
+  ws.getRow(5).values = ["", "Bergo Instan", "", "", "Sage", "L", "Rp 65.000", null, null, 3];
   const file = Buffer.from(await wb.xlsx.writeBuffer());
 
   const { rows, problems } = await parseStockFile(file);
   assert.deepEqual(problems, []);
   assert.equal(rows.length, 4);
   const s = await importStock(db, owner, { locationId: gudang, mode: "ADD", rows });
-  assert.deepEqual(s, { newProducts: 1, newVariants: 2, updatedPrices: 0, stockRows: 3, totalQty: 55 });
+  assert.deepEqual(s, { newProducts: 1, newVariants: 2, updatedPrices: 0, updatedBrands: 0, stockRows: 3, totalQty: 55 });
   assert.equal(await qty("PC-HTM"), 40);
   assert.equal(await qty("PC-MOC"), 0);
-  const bergo = await db.product.findFirst({ where: { name: "Bergo Instan" }, include: { category: true, variants: { include: { prices: true } } } });
+  const bergo = await db.product.findFirst({ where: { name: "Bergo Instan" }, include: { category: true, brand: true, variants: { include: { prices: true } } } });
   assert.equal(bergo!.category.name, "Bergo"); // kategori baru dibuat otomatis
+  assert.equal(bergo!.brand!.name, "Naeema"); // brand baru dibuat otomatis
   assert.deepEqual(bergo!.variants.map((v) => v.sku).sort(), ["BI-SAGE-L", "BI-SAGE-M"]);
   assert.equal(bergo!.variants.find((v) => v.size === "M")!.prices[0].price, 2500);
   assert.equal(await db.stockMove.count({ where: { type: "IN", note: "Import Excel" } }), 3);
@@ -98,7 +99,7 @@ test("template berisi produk toko; isi Jumlah dan tambah produk baru lalu import
 });
 
 const row = (r: Partial<ImportRow>): ImportRow => ({
-  row: 2, sku: "", name: "", category: "", color: "", size: "", priceIdr: null, priceMyr: null, priceSgd: null, qty: null, ...r,
+  row: 2, sku: "", name: "", category: "", brand: "", color: "", size: "", priceIdr: null, priceMyr: null, priceSgd: null, qty: null, ...r,
 });
 
 test("ganti stok (opname) mencatat selisih dan memperbarui harga yang berubah", async () => {
@@ -166,12 +167,12 @@ test("import produk: tanpa kolom Jumlah, produk dibuat dan harga diperbarui, sto
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load((await buildProductTemplate(makeT("id"), variants, ["Hijab"])) as unknown as ExcelJS.Buffer);
   const ws = wb.worksheets[0];
-  assert.equal(ws.getRow(1).cellCount, 8); // tanpa kolom Jumlah
+  assert.equal(ws.getRow(1).cellCount, 9); // tanpa kolom Jumlah
   const hitamRow = [...Array(ws.rowCount).keys()].map((i) => ws.getRow(i + 1)).find((r) => r.getCell(1).value === "PC-HTM")!;
-  hitamRow.getCell(6).value = 99000;
+  hitamRow.getCell(7).value = 99000;
   const n = ws.rowCount + 1;
-  ws.getRow(n).values = ["", "Pashmina Plisket", "Hijab", "Soft Pink", "", 79000];
-  ws.getRow(n + 1).values = ["", "Pashmina Plisket", "Hijab", "Soft Blue", "", 79000];
+  ws.getRow(n).values = ["", "Pashmina Plisket", "Hijab", "", "Soft Pink", "", 79000];
+  ws.getRow(n + 1).values = ["", "Pashmina Plisket", "Hijab", "", "Soft Blue", "", 79000];
   const before = await qty("PC-HTM");
   const { rows, problems } = await parseStockFile(Buffer.from(await wb.xlsx.writeBuffer()), { products: true });
   assert.deepEqual(problems, []);
@@ -188,4 +189,24 @@ test("import produk: tanpa kolom Jumlah, produk dibuat dan harga diperbarui, sto
   const bad = new ExcelJS.Workbook();
   bad.addWorksheet("X").addRow(["SKU", "Jumlah"]);
   await assert.rejects(parseStockFile(Buffer.from(await bad.xlsx.writeBuffer()), { products: true }), ImportError);
+});
+
+test("import produk: kolom Brand memasang brand produk lama dan menolak brand ganda", async () => {
+  const s = await importStock(db, owner, {
+    mode: "PRODUCTS",
+    rows: [row({ sku: "PC-HTM", brand: "naeema" }), row({ row: 3, sku: "PC-MOC", brand: "Naeema" }), row({ row: 4, name: "Pashmina Plisket", color: "Soft Pink", brand: "Titipan A" })],
+  });
+  assert.equal(s.updatedBrands, 2); // Pashmina Ceruty dan Pashmina Plisket
+  assert.equal(await db.brand.count({ where: { businessId: owner.businessId } }), 2); // "naeema" dikenali sebagai Naeema
+  const ceruty = await db.product.findFirst({ where: { name: "Pashmina Ceruty" }, include: { brand: true } });
+  assert.equal(ceruty!.brand!.name, "Naeema");
+  const plisket = await db.product.findFirst({ where: { name: "Pashmina Plisket" }, include: { brand: true } });
+  assert.equal(plisket!.brand!.name, "Titipan A");
+  // Brand kosong tidak mengubah apa-apa.
+  const s2 = await importStock(db, owner, { mode: "PRODUCTS", rows: [row({ sku: "PC-HTM" })] });
+  assert.equal(s2.updatedBrands, 0);
+  await assert.rejects(
+    importStock(db, owner, { mode: "PRODUCTS", rows: [row({ sku: "PC-HTM", brand: "A" }), row({ row: 3, sku: "PC-MOC", brand: "B" })] }),
+    (e: unknown) => e instanceof ImportError && e.problems[0].row === 3,
+  );
 });

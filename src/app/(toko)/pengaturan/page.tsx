@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { formatRate } from "@/lib/money";
 import { CURRENCIES, LOCATION_TYPES, ROLES, WALLET_KINDS } from "@/lib/constants";
-import { addRate, setRateMode, saveBusiness, saveCategory, createLocation, createPaymentQr, createUser, createWallet, deletePaymentQr, resetPin, saveReceiptSettings, togglePaymentQr, toggleUser, toggleWallet } from "../actions";
+import { addRate, setRateMode, saveBusiness, saveCategory, saveBrand, createLocation, createPaymentQr, createUser, createWallet, deletePaymentQr, resetPin, saveReceiptSettings, togglePaymentQr, toggleUser, toggleWallet } from "../actions";
 import { getReceiptSettings } from "@/lib/settings";
 import { FOREIGN_CURRENCIES, marketRate, getRateMode } from "@/lib/rates";
 import { Card, Flash, PageHeader, str, type SP } from "@/components/ui";
@@ -24,9 +25,10 @@ export default async function PengaturanPage({ searchParams }: { searchParams: S
   ]);
   const receipt = await getReceiptSettings(bid);
   const qrs = await db.paymentQr.findMany({ where: { businessId: bid }, select: { id: true, name: true, currency: true, active: true, note: true, wallet: { select: { name: true } } }, orderBy: [{ currency: "asc" }, { name: "asc" }] });
-  const [business, categories] = await Promise.all([
+  const [business, categories, brands] = await Promise.all([
     db.business.findUniqueOrThrow({ where: { id: bid }, omit: { logo: true } }),
     db.category.findMany({ where: { businessId: bid }, include: { _count: { select: { products: true } } }, orderBy: { name: "asc" } }),
+    db.brand.findMany({ where: { businessId: bid }, include: { _count: { select: { products: true } } }, orderBy: { name: "asc" } }),
   ]);
   const latest = CURRENCIES.filter((c) => c !== "IDR").map((c) => rates.find((r) => r.currency === c));
   const today = jakartaDay();
@@ -36,7 +38,7 @@ export default async function PengaturanPage({ searchParams }: { searchParams: S
   ]);
   return (
     <div>
-      <PageHeader title={t("Pengaturan")} desc={t("Bisnis, kategori, pengguna, dompet, kurs, dan lokasi stok.")} />
+      <PageHeader title={t("Pengaturan")} desc={t("Bisnis, kategori, brand, pengguna, dompet, kurs, dan lokasi stok.")} />
       <Flash ok={str(sp.ok)} error={str(sp.error)} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t("Bisnis")}>
@@ -87,6 +89,31 @@ export default async function PengaturanPage({ searchParams }: { searchParams: S
             <button className="btn">{t("Tambah")}</button>
           </form>
           <p className="mt-2 text-xs text-neutral-500">{t("Kategori nonaktif tidak muncul saat menambah produk baru, tapi produk lama tetap tersimpan.")}</p>
+        </Card>
+
+        <Card title={t("Brand produk")}>
+          <div id="brand" className="space-y-2">
+            {brands.map((b) => (
+              <form key={b.id} action={saveBrand} className="flex items-center gap-2">
+                <input type="hidden" name="id" value={b.id} />
+                <input name="name" defaultValue={b.name} className="input flex-1" required maxLength={60} />
+                <Link href={`/produk?brand=${b.id}`} className="w-16 text-right text-xs text-neutral-500 underline">{t("{n} produk", { n: b._count.products })}</Link>
+                <label className="flex items-center gap-1 text-xs">
+                  <input type="checkbox" name="active" defaultChecked={b.active} /> {t("aktif")}
+                </label>
+                <button className="btn-secondary">{t("Simpan")}</button>
+              </form>
+            ))}
+            {!brands.length && <p className="text-sm text-neutral-500">{t("Belum ada brand.")}</p>}
+          </div>
+          <form action={saveBrand} className="mt-3 flex items-end gap-2 border-t border-neutral-200 pt-3">
+            <div className="flex-1">
+              <label className="label">{t("Brand baru")}</label>
+              <input name="name" className="input" required maxLength={60} placeholder={t("mis. Naeema, brand titipan")} />
+            </div>
+            <button className="btn">{t("Tambah")}</button>
+          </form>
+          <p className="mt-2 text-xs text-neutral-500">{t("Brand opsional. Pasang brand di halaman produk, lalu lihat penjualan, produk terlaris, dan stok per brand di Laporan → Per brand.")}</p>
         </Card>
 
         <Card title={t("Kurs ke IDR")}>
