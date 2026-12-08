@@ -2,12 +2,13 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { formatRate } from "@/lib/money";
 import { CURRENCIES, LOCATION_TYPES, ROLES, WALLET_KINDS } from "@/lib/constants";
-import { addRate, saveBusiness, saveCategory, createLocation, createPaymentQr, createUser, createWallet, deletePaymentQr, resetPin, saveReceiptSettings, togglePaymentQr, toggleUser, toggleWallet } from "../actions";
+import { addRate, setRateMode, saveBusiness, saveCategory, createLocation, createPaymentQr, createUser, createWallet, deletePaymentQr, resetPin, saveReceiptSettings, togglePaymentQr, toggleUser, toggleWallet } from "../actions";
 import { getReceiptSettings } from "@/lib/settings";
+import { FOREIGN_CURRENCIES, marketRate, getRateMode } from "@/lib/rates";
 import { Card, Flash, PageHeader, str, type SP } from "@/components/ui";
 import { StoreLogo } from "@/components/brand";
 import { LOGO_ACCEPT } from "@/lib/logo";
-import { fmtDate } from "@/lib/time";
+import { fmtDate, jakartaDay } from "@/lib/time";
 import { getT } from "@/lib/i18n";
 
 export default async function PengaturanPage({ searchParams }: { searchParams: SP }) {
@@ -28,6 +29,11 @@ export default async function PengaturanPage({ searchParams }: { searchParams: S
     db.category.findMany({ where: { businessId: bid }, include: { _count: { select: { products: true } } }, orderBy: { name: "asc" } }),
   ]);
   const latest = CURRENCIES.filter((c) => c !== "IDR").map((c) => rates.find((r) => r.currency === c));
+  const today = jakartaDay();
+  const [rateMode, market] = await Promise.all([
+    getRateMode(db, bid),
+    Promise.all(FOREIGN_CURRENCIES.map(async (c) => ({ currency: c, row: await marketRate(db, c, today) }))),
+  ]);
   return (
     <div>
       <PageHeader title={t("Pengaturan")} desc={t("Bisnis, kategori, pengguna, dompet, kurs, dan lokasi stok.")} />
@@ -84,9 +90,39 @@ export default async function PengaturanPage({ searchParams }: { searchParams: S
         </Card>
 
         <Card title={t("Kurs ke IDR")}>
+          <form action={setRateMode} className="mb-3 space-y-2">
+            <label className="flex items-start gap-2 text-sm">
+              <input type="radio" name="mode" value="AUTO" defaultChecked={rateMode === "AUTO"} className="mt-1" />
+              <span>
+                <span className="font-medium">{t("Otomatis setiap hari")}</span>
+                <span className="block text-xs text-neutral-500">{t("Kurs referensi ECB diambil tiap pagi. Input penjualan tanggal lalu memakai kurs tanggal itu.")}</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="radio" name="mode" value="MANUAL" defaultChecked={rateMode === "MANUAL"} className="mt-1" />
+              <span>
+                <span className="font-medium">{t("Manual")}</span>
+                <span className="block text-xs text-neutral-500">{t("Pakai kurs yang Anda isi di bawah, mis. kurs money changer di lokasi pameran.")}</span>
+              </span>
+            </label>
+            <button className="btn-secondary">{t("Simpan sumber kurs")}</button>
+          </form>
+
+          <div className="mb-1 text-xs font-semibold text-neutral-600">{t("Kurs otomatis hari ini")}</div>
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            {market.map(({ currency, row }) => (
+              <div key={currency} className={`rounded-lg border p-3 ${rateMode === "AUTO" ? "border-neutral-900" : "border-neutral-200"}`}>
+                <div className="text-xs text-neutral-500">1 {currency}</div>
+                <div className="text-lg font-semibold">{row ? `Rp ${formatRate(row.idrPerUnit)}` : t("belum tersedia")}</div>
+                {row && <div className="text-xs text-neutral-500">{t("ECB, {date}", { date: row.rateDate })}</div>}
+              </div>
+            ))}
+          </div>
+
+          <div className="mb-1 text-xs font-semibold text-neutral-600">{t("Kurs manual terakhir")}</div>
           <div className="mb-3 grid grid-cols-2 gap-2">
             {latest.map((r, i) => (
-              <div key={i} className="rounded-lg border border-neutral-200 p-3">
+              <div key={i} className={`rounded-lg border p-3 ${rateMode === "MANUAL" ? "border-neutral-900" : "border-neutral-200"}`}>
                 <div className="text-xs text-neutral-500">1 {r?.currency ?? CURRENCIES[i + 1]}</div>
                 <div className="text-lg font-semibold">{r ? `Rp ${formatRate(r.idrPerUnit)}` : t("belum diisi")}</div>
                 {r && <div className="text-xs text-neutral-500">{fmtDate(r.date)}</div>}
@@ -106,9 +142,9 @@ export default async function PengaturanPage({ searchParams }: { searchParams: S
               <label className="label">{t("IDR per 1 unit")}</label>
               <input name="idrPerUnit" className="input" placeholder={t("mis. 3.650")} required />
             </div>
-            <button className="btn">{t("Simpan kurs")}</button>
+            <button className="btn">{t("Simpan kurs manual")}</button>
           </form>
-          <p className="mt-2 text-xs text-neutral-500">{t("Kurs ini jadi usulan di kasir. Setiap nota menyimpan kursnya sendiri, jadi mengubah kurs tidak mengubah nota lama.")}</p>
+          <p className="mt-2 text-xs text-neutral-500">{t("Kurs ini jadi usulan di kasir dan tetap bisa diubah per nota. Setiap nota menyimpan kursnya sendiri, jadi perubahan kurs tidak mengubah nota lama.")}</p>
         </Card>
 
         <Card title={t("QR pembayaran")}>

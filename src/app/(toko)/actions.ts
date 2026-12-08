@@ -12,7 +12,8 @@ import {
 } from "@/lib/services";
 import { toMinor } from "@/lib/money";
 import { CURRENCIES } from "@/lib/constants";
-import { formDate, startOfDay } from "@/lib/time";
+import { formDate, jakartaDay, startOfDay } from "@/lib/time";
+import { RATE_MODE_KEY, isDay, ratesForDay } from "@/lib/rates";
 import { RECEIPT_KEYS } from "@/lib/receipt";
 import { normalizeSlug, slugProblem } from "@/lib/business";
 import { businessBlockReason, createBusinessWithOwner, getPlatformSettings, getSubSettings } from "@/lib/platform";
@@ -237,11 +238,15 @@ export async function resetPin(fd: FormData) {
 
 // ---------- penjualan ----------
 
-export async function saveSale(input: SaleInput): Promise<{ ok: true; id: number; number: string } | { ok: false; error: string }> {
+export async function saveSale(input: Omit<SaleInput, "date"> & { day?: string }): Promise<{ ok: true; id: number; number: string } | { ok: false; error: string }> {
   const user = await requireUser();
   const t = await getT();
   try {
-    const sale = await createSale(db, user, input);
+    // Tanggal transaksi: hari ini = waktu sekarang; tanggal lalu (input susulan) = awal hari itu. Tidak boleh tanggal depan.
+    const { day, ...rest } = input;
+    const today = jakartaDay();
+    if (day && (!isDay(day) || day > today)) throw new BusinessError("Tanggal transaksi tidak valid.");
+    const sale = await createSale(db, user, { ...rest, date: formDate(day || today) });
     revalidatePath("/", "layout");
     return { ok: true, id: sale.id, number: sale.number };
   } catch (e) {
@@ -565,6 +570,25 @@ export async function addRate(fd: FormData) {
     const currency = text(fd, "currency");
     if (currency === "IDR" || !(CURRENCIES as readonly string[]).includes(currency)) throw new BusinessError("Mata uang tidak valid.");
     await db.exchangeRate.create({ data: { businessId: me.businessId, currency, idrPerUnit: rate } });
+  });
+}
+
+/** Usulan kurs untuk kasir pada tanggal transaksi tertentu. */
+export async function getRatesForDay(day: string) {
+  const user = await requireUser();
+  if (!isDay(day) || day > jakartaDay()) return null;
+  return (await ratesForDay(db, user.businessId, day)).rates;
+}
+
+export async function setRateMode(fd: FormData) {
+  const me = await requireAdmin();
+  await attempt("/pengaturan", "Sumber kurs disimpan.", async () => {
+    const value = text(fd, "mode") === "MANUAL" ? "MANUAL" : "AUTO";
+    await db.setting.upsert({
+      where: { businessId_key: { businessId: me.businessId, key: RATE_MODE_KEY } },
+      create: { businessId: me.businessId, key: RATE_MODE_KEY, value },
+      update: { value },
+    });
   });
 }
 
