@@ -791,6 +791,11 @@ export const EN: Record<string, string> = {
   "Jualan dalam Rupiah, Ringgit Malaysia, atau Dolar Singapura. Kurs dikunci di setiap nota, laporan tetap disetarakan ke Rupiah.": "Sell in Rupiah, Malaysian Ringgit, or Singapore Dollars. The rate is locked on every receipt, and reports are converted to Rupiah.",
   "Kasir cepat di HP atau tablet": "Fast checkout on phone or tablet",
   "Kasir · Stok · Kas · Laporan": "Checkout · Stock · Cash · Reports",
+  "Aplikasi kasir online · Stok · Kas · Laporan": "Online POS · Stock · Cash · Reports",
+  "Aplikasi Kasir Online untuk Toko, Marketplace & Pameran": "Online POS for Stores, Marketplaces & Exhibitions (IDR, MYR, SGD)",
+  "Aplikasi kasir (POS) online di HP untuk toko offline, marketplace, dan pameran. Stok per lokasi, multi mata uang IDR, MYR, SGD, dan laporan uang per orang. Coba gratis {n} hari.":
+    "Mobile point of sale for retail stores, marketplaces, and exhibitions. Stock per location, multi-currency IDR, MYR, SGD, and cash held per person. Free {n}-day trial.",
+  "Blog": "Blog",
   "Laporan event dan bulanan": "Event and monthly reports",
   "Lihat harga": "See pricing",
   "Lihat omzet per event, per sumber penjualan, dan produk terlaris tanpa rekap manual di spreadsheet.": "See revenue per event, per sales channel, and best sellers without manual spreadsheet work.",
