@@ -6,17 +6,92 @@ import { MgPosLogo } from "@/components/brand";
 import LangSwitch from "@/components/LangSwitch";
 import { getLang, getT } from "@/lib/i18n";
 import type { T } from "@/lib/i18n-core";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, fromMinor } from "@/lib/money";
 import { getPlatformSettings, getSubSettings } from "@/lib/platform";
 import { getCurrentUser } from "@/lib/session";
 import { yearlySaving } from "@/lib/subscription";
+import { absUrl, HOME_HREFLANG, HOME_PATH, jsonLd, OG_IMAGE, SITE_NAME } from "@/lib/site";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getT();
+  const [t, lang, sub] = await Promise.all([getT(), getLang(), getSubSettings()]);
+  const path = HOME_PATH[lang];
+  const title = `${t("Aplikasi Kasir Online untuk Toko, Marketplace & Pameran")} | ${SITE_NAME}`;
+  const description = t(
+    "Aplikasi kasir (POS) online di HP untuk toko offline, marketplace, dan pameran. Stok per lokasi, multi mata uang IDR, MYR, SGD, dan laporan uang per orang. Coba gratis {n} hari.",
+    { n: sub.trialDays || 7 },
+  );
   return {
-    title: { absolute: t("MG-POS: kasir, stok, dan kas untuk toko") },
-    description: t("Aplikasi kasir untuk toko yang jualan di toko offline, marketplace, dan pameran. Multi mata uang, stok per lokasi, dan laporan siapa memegang uang berapa."),
+    title: { absolute: title },
+    description,
+    keywords: lang === "id" ? KEYWORDS_ID : KEYWORDS_EN,
+    alternates: { canonical: path, languages: HOME_HREFLANG },
+    openGraph: {
+      type: "website",
+      url: path,
+      title,
+      description,
+      locale: lang === "en" ? "en_US" : "id_ID",
+      alternateLocale: lang === "en" ? ["id_ID"] : ["en_US"],
+      images: [OG_IMAGE],
+    },
   };
+}
+
+const KEYWORDS_ID = [
+  "aplikasi kasir online", "aplikasi kasir pameran", "kasir bazar", "aplikasi POS multi mata uang", "kasir ringgit dan dolar singapura",
+  "aplikasi stok toko hijab", "aplikasi kasir toko baju", "stok per lokasi", "laporan penjualan marketplace", "aplikasi kasir HP",
+];
+const KEYWORDS_EN = ["POS app", "point of sale for exhibitions", "multi-currency POS", "IDR MYR SGD point of sale", "bazaar cashier app", "inventory per location"];
+
+/** Data terstruktur (JSON-LD) untuk Google: aplikasi, harga, organisasi, dan tanya jawab. */
+function structuredData(t: T, lang: "id" | "en", sub: { priceMonthly: number; priceYearly: number; trialDays: number }) {
+  const url = absUrl(HOME_PATH[lang]);
+  const idr = (minor: number) => String(fromMinor(minor, "IDR"));
+  const offers = [
+    { "@type": "Offer", name: t("Bulanan"), price: idr(sub.priceMonthly), priceCurrency: "IDR", url: absUrl("/#harga"),
+      priceSpecification: { "@type": "UnitPriceSpecification", price: idr(sub.priceMonthly), priceCurrency: "IDR", billingDuration: "P1M" } },
+    ...(sub.priceYearly > 0
+      ? [{ "@type": "Offer", name: t("Tahunan"), price: idr(sub.priceYearly), priceCurrency: "IDR", url: absUrl("/#harga"),
+          priceSpecification: { "@type": "UnitPriceSpecification", price: idr(sub.priceYearly), priceCurrency: "IDR", billingDuration: "P1Y" } }]
+      : []),
+  ];
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      name: SITE_NAME,
+      url,
+      applicationCategory: "BusinessApplication",
+      applicationSubCategory: "Point of Sale",
+      operatingSystem: "Web, Android, iOS",
+      inLanguage: ["id-ID", "en"],
+      description: t("Aplikasi kasir untuk toko yang jualan di toko offline, marketplace, dan pameran. Multi mata uang, stok per lokasi, dan laporan siapa memegang uang berapa."),
+      image: absUrl(OG_IMAGE.url),
+      featureList: FEATURES.map((f) => t(f.title)),
+      offers,
+      ...(sub.trialDays > 0 ? { potentialAction: { "@type": "RegisterAction", target: absUrl("/daftar"), name: t("Coba gratis {n} hari", { n: sub.trialDays }) } } : {}),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: SITE_NAME,
+      url: absUrl("/"),
+      logo: absUrl("/brand/mg-pos-512.png"),
+      contactPoint: { "@type": "ContactPoint", telephone: CONTACT.phone.replace(/[^+\d]/g, ""), contactType: "sales", areaServed: ["ID", "MY", "SG"], availableLanguage: ["Indonesian", "English"] },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: SITE_NAME,
+      url: absUrl("/"),
+      inLanguage: lang === "en" ? "en" : "id-ID",
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: FAQ.map((f) => ({ "@type": "Question", name: t(f.q), acceptedAnswer: { "@type": "Answer", text: t(f.a) } })),
+    },
+  ];
 }
 
 /** Kontak MG-POS untuk calon pelanggan (WhatsApp). */
@@ -74,6 +149,7 @@ export default async function Beranda() {
 
   return (
     <div className="bg-[#f6f5f3]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(structuredData(t, lang, sub))} />
       <header className="sticky top-0 z-10 border-b border-neutral-200/70 bg-[#f6f5f3]/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
           <Link href="/" aria-label="MG-POS" className="mr-auto">
@@ -84,9 +160,10 @@ export default async function Beranda() {
             <a href="#harga" className="hover:text-neutral-900">{t("Harga|menu")}</a>
             <a href="#tanya" className="hover:text-neutral-900">{t("Tanya jawab")}</a>
             <a href={GUIDE_URL} target="_blank" rel="noopener" className="hover:text-neutral-900">{t("Panduan")}</a>
+            <Link href="/blog" className="hover:text-neutral-900">{t("Blog")}</Link>
             <a href="#kontak" className="hover:text-neutral-900">{t("Kontak")}</a>
           </nav>
-          <LangSwitch lang={lang} className="shrink-0" />
+          <LangSwitch lang={lang} links={HOME_PATH} className="shrink-0" />
           {user ? (
             <Link href="/" className="btn shrink-0">{t("Buka aplikasi")}</Link>
           ) : (
@@ -100,7 +177,7 @@ export default async function Beranda() {
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-12 md:grid-cols-2 md:pt-20">
           <div>
             <p className="mb-4 inline-block rounded-full bg-white px-3 py-1 text-xs font-medium text-neutral-600 ring-1 ring-neutral-200">
-              {t("Kasir · Stok · Kas · Laporan")}
+              {t("Aplikasi kasir online · Stok · Kas · Laporan")}
             </p>
             <h1 className="text-4xl font-black leading-[1.1] tracking-tight text-neutral-900 sm:text-5xl">
               {t("Semua penjualan toko Anda, di mana pun berjualan.")}
@@ -270,6 +347,7 @@ export default async function Beranda() {
             {t("WhatsApp {phone} ({name})", { phone: CONTACT.phone, name: CONTACT.name })}
           </a>
           <a href={GUIDE_URL} target="_blank" rel="noopener" className="hover:text-neutral-900">{t("Panduan")}</a>
+          <Link href="/blog" className="hover:text-neutral-900">{t("Blog")}</Link>
           <Link href="/login" className="hover:text-neutral-900">{t("Masuk toko")}</Link>
           {canSignup && <Link href="/daftar" className="hover:text-neutral-900">{t("Daftar|aksi")}</Link>}
           <span>© {new Date().getFullYear()} MG-POS</span>

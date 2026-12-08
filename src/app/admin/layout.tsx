@@ -4,10 +4,11 @@ import { MgPosLogo } from "@/components/brand";
 import { adminLogout } from "./actions";
 import { getLang, getT } from "@/lib/i18n";
 import LangSwitch from "@/components/LangSwitch";
+import { NOINDEX } from "@/lib/site";
 
 export async function generateMetadata() {
   const t = await getT();
-  return { title: { default: t("Admin"), template: "%s · Admin MG-POS" } };
+  return { title: { default: t("Admin"), template: "%s · Admin MG-POS" }, robots: NOINDEX };
 }
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

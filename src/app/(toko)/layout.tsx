@@ -9,6 +9,10 @@ import LangSwitch from "@/components/LangSwitch";
 import { businessSubscription } from "@/lib/platform";
 import { isLocked } from "@/lib/subscription";
 import { fmtDate } from "@/lib/time";
+import { NOINDEX } from "@/lib/site";
+
+// Halaman aplikasi toko (termasuk login dan daftar) tidak perlu muncul di hasil pencarian.
+export const metadata = { robots: NOINDEX };
 
 /** Panduan penggunaan (PDF) di public/panduan. Dibuka di tab baru dari menu toko. */
 const GUIDE_URL = "/panduan/panduan-mg-pos.pdf";
