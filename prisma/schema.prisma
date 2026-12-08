@@ -258,6 +258,20 @@ model ExchangeRate {
   @@index([businessId])
 }
 
+/// Kurs pasar harian (referensi ECB lewat Frankfurter), berlaku untuk semua toko.
+/// Diambil otomatis tiap pagi oleh cron, atau saat dibutuhkan untuk tanggal lalu.
+model MarketRate {
+  id         Int      @id @default(autoincrement())
+  currency   String
+  day        String // YYYY-MM-DD (WIB): tanggal yang memakai kurs ini
+  rateDate   String // tanggal kurs referensi dari sumber (hari kerja terakhir sampai "day")
+  idrPerUnit Float
+  source     String   @default("ECB")
+  createdAt  DateTime @default(now())
+
+  @@unique([currency, day])
+}
+
 model Session {
   token     String   @id
   userId    Int

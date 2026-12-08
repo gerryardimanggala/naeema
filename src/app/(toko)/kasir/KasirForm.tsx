@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useT } from "@/components/I18nProvider";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { saveSale } from "../actions";
+import { getRatesForDay, saveSale } from "../actions";
+import type { RateInfo } from "@/lib/rates";
 import { CHANNELS, CURRENCIES, MARKETPLACES, PAYMENT_METHODS } from "@/lib/constants";
 import { formatMoney, fromMinor, toMinor, decimals } from "@/lib/money";
 
 type Variant = { id: number; sku: string; name: string; detail: string; priceIdr: number; prices: Record<string, number>; stock: Record<string, number> };
 type Wallet = { id: number; name: string; kind: string; currency: string; ownerId: number | null };
-type Ev = { id: number; name: string; currency: string; locationId: number; dates: string };
+type Ev = { id: number; name: string; currency: string; locationId: number; startDay: string; endDay: string; dates: string };
 type Line = { variantId: number; qty: number; price: number; converted: boolean };
 type Pay = { method: string; amount: string; walletId: number };
 type Qr = { id: number; name: string; currency: string; walletId: number; note: string | null };
@@ -20,14 +21,25 @@ const AUTOPRINT_KEY = "naeema-kasir-autoprint";
 
 export default function KasirForm(props: {
   userId: number;
-  rates: Record<string, number>;
+  today: string;
+  initialRates: Record<string, RateInfo>;
   qrs: Qr[];
   locations: { id: number; name: string; type: string }[];
   events: Ev[];
   variants: Variant[];
   wallets: Wallet[];
 }) {
-  const { userId, rates, qrs, locations, events, variants, wallets } = props;
+  const { userId, today, initialRates, qrs, locations, variants, wallets } = props;
+  const [day, setDay] = useState(today);
+  const [rates, setRates] = useState(initialRates);
+  const [ratesLoading, setRatesLoading] = useState(false);
+  // Event yang relevan untuk tanggal transaksi: masih berjalan / baru selesai (maks. 7 hari), atau yang akan datang bila hari ini.
+  const events = useMemo(() => {
+    const d = new Date(`${day}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 7);
+    const from = d.toISOString().slice(0, 10);
+    return props.events.filter((e) => e.endDay >= from && (day === today || e.startDay <= day));
+  }, [props.events, day, today]);
   const [channel, setChannel] = useState<"OFFLINE" | "MARKETPLACE" | "EVENT">("OFFLINE");
   const [marketplace, setMarketplace] = useState("SHOPEE");
   const [externalRef, setExternalRef] = useState("");
@@ -35,6 +47,8 @@ export default function KasirForm(props: {
   const [locationId, setLocationId] = useState<number>(locations.find((l) => l.type === "STORE")?.id ?? locations[0]?.id);
   const [currency, setCurrency] = useState("IDR");
   const [rate, setRate] = useState("1");
+  const currencyRef = useRef(currency);
+  currencyRef.current = currency;
   const [cart, setCart] = useState<Line[]>([]);
   const [discount, setDiscount] = useState("");
   const [payments, setPayments] = useState<Pay[]>([]);
@@ -53,6 +67,11 @@ export default function KasirForm(props: {
   }, []);
 
   const event = events.find((e) => e.id === eventId) ?? null;
+  // Tanggal diganti dan event terpilih tidak berlaku di tanggal itu: pilih event lain yang berlaku.
+  useEffect(() => {
+    if (channel === "EVENT" && !event && events.length) applyChannel("EVENT", events[0].id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events]);
   const effectiveLocation = channel === "EVENT" ? event?.locationId ?? null : locationId;
 
   // Ingat pilihan terakhir (berguna saat jaga booth seharian).
@@ -75,8 +94,8 @@ export default function KasirForm(props: {
     return { price: r > 0 ? toMinor((v.priceIdr / r).toFixed(decimals(cur)), cur) : 0, converted: true };
   }
 
-  function applyCurrency(cur: string) {
-    const r = cur === "IDR" ? 1 : rates[cur] ?? 0;
+  function applyCurrency(cur: string, rateMap = rates) {
+    const r = cur === "IDR" ? 1 : rateMap[cur]?.rate ?? 0;
     setCurrency(cur);
     setRate(String(r));
     setCart((c) => c.map((l) => ({ ...l, ...priceFor(variants.find((v) => v.id === l.variantId)!, cur, r) })));
@@ -97,6 +116,25 @@ export default function KasirForm(props: {
       applyCurrency("IDR");
     }
   }
+
+  /** Ganti tanggal transaksi: ambil usulan kurs untuk tanggal itu. */
+  async function changeDay(next: string) {
+    if (!next || next > today) next = today;
+    setDay(next);
+    setRatesLoading(true);
+    try {
+      const r = await getRatesForDay(next);
+      if (r) {
+        setRates(r);
+        applyCurrency(currencyRef.current, r);
+      }
+    } finally {
+      setRatesLoading(false);
+    }
+  }
+
+  const rateInfo = currency === "IDR" ? null : rates[currency];
+  const rateEdited = !!rateInfo && rateInfo.rate > 0 && Number(rate) !== rateInfo.rate;
 
   const subtotal = cart.reduce((s, l) => s + l.qty * l.price, 0);
   const discountMinor = discount ? toMinor(discount, currency) || 0 : 0;
@@ -165,6 +203,7 @@ export default function KasirForm(props: {
         locationId: effectiveLocation!,
         currency,
         rateToIdr: Number(rate),
+        day,
         items: cart.map((l) => ({ variantId: l.variantId, qty: l.qty, price: l.price })),
         discount: discountMinor,
         payments: effectivePayments.map((p) => ({ method: p.method, amount: toMinor(p.amount || "0", currency), walletId: p.walletId })),
@@ -185,7 +224,7 @@ export default function KasirForm(props: {
     });
   }
 
-  const canSubmit = cart.length > 0 && effectiveLocation && paid === total && Number(rate) > 0 && !pending;
+  const canSubmit = cart.length > 0 && effectiveLocation && paid === total && Number(rate) > 0 && !pending && !ratesLoading;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_420px]">
@@ -202,6 +241,11 @@ export default function KasirForm(props: {
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label className="label">{t("Tanggal transaksi")}</label>
+              <input className="input" type="date" value={day} max={today} onChange={(e) => changeDay(e.target.value)} />
+              {day !== today && <p className="mt-1 text-xs text-amber-700">{t("Input susulan: nota dicatat pada tanggal {day}, kurs mengikuti tanggal itu.", { day })}</p>}
+            </div>
             {channel === "EVENT" && (
               <div className="sm:col-span-2">
                 <label className="label">{t("Pameran / event")}</label>
@@ -215,7 +259,7 @@ export default function KasirForm(props: {
                   </select>
                 ) : (
                   <p className="text-sm text-neutral-500">
-                    {t("Belum ada event aktif.")} <Link className="underline" href="/event">{t("Buat event")}</Link>
+                    {day !== today ? t("Tidak ada event pada tanggal ini.") : t("Belum ada event aktif.")} <Link className="underline" href="/event">{t("Buat event")}</Link>
                   </p>
                 )}
               </div>
@@ -257,8 +301,24 @@ export default function KasirForm(props: {
               </div>
               <div>
                 <label className="label">{t("Kurs (IDR per 1 {cur})", { cur: currency })}</label>
-                <input className="input" inputMode="decimal" value={rate} disabled={currency === "IDR"} onChange={(e) => setRate(e.target.value)} />
+                <input className="input" inputMode="decimal" value={ratesLoading ? "" : rate} placeholder={ratesLoading ? "..." : undefined} disabled={currency === "IDR" || ratesLoading} onChange={(e) => setRate(e.target.value)} />
               </div>
+              {rateInfo && (
+                <p className="col-span-2 text-xs text-neutral-500">
+                  {rateEdited
+                    ? t("Kurs diubah manual untuk nota ini.")
+                    : rateInfo.source === "AUTO"
+                      ? t("Kurs otomatis (referensi ECB) tanggal {date}.", { date: rateInfo.rateDate ?? "-" })
+                      : rateInfo.source === "MANUAL"
+                        ? t("Kurs manual toko (diisi {date}).", { date: rateInfo.rateDate ?? "-" })
+                        : t("Kurs belum tersedia, isi manual.")}
+                  {rateEdited && (
+                    <button type="button" className="ml-1 underline" onClick={() => applyCurrency(currency)}>
+                      {t("kembalikan")}
+                    </button>
+                  )}
+                </p>
+              )}
             </div>
           </div>
         </section>

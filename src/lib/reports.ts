@@ -1,13 +1,13 @@
+import { ratesForDay } from "./rates";
 import { db } from "./db";
 import { walletBalances } from "./services";
 import { toIdr } from "./money";
 import { endOfDay, jakartaDay, startOfDay } from "./time";
 
+/** Kurs hari ini (otomatis atau manual, sesuai pengaturan toko), untuk menyetarakan saldo ke rupiah. */
 export async function latestRates(businessId: number) {
-  const rates = await db.exchangeRate.findMany({ where: { businessId }, orderBy: { date: "desc" } });
-  const map: Record<string, number> = { IDR: 1 };
-  for (const r of rates) if (!(r.currency in map)) map[r.currency] = r.idrPerUnit;
-  return map;
+  const { rates } = await ratesForDay(db, businessId);
+  return Object.fromEntries(Object.entries(rates).map(([c, r]) => [c, r.rate])) as Record<string, number>;
 }
 
 /** Posisi uang per dompet, dikelompokkan per pemegang. */
